@@ -32,7 +32,7 @@ function MenuRow({ menu_item, onUpdate }) {
 
 export default function ManageMenu({ menuItems, onUpdate }) {
   return (
-    <div className="inventory-table-scroll">
+    <div className="inventory-table-scroll" role="region" aria-label="Menu table" tabIndex={0}>
       <table className="inventory-table">
         <caption className="inventory-table-caption">Menu</caption>
         <thead><tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Category</th><th scope="col">Price</th></tr></thead>

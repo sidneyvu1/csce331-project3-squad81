@@ -116,7 +116,7 @@ export default function LanguageSwitcher() {
           ))}
         </div>
       )}
-      <div id="google_translate_element" ref={containerRef} className="google-translate-engine" aria-hidden="true" />
+      <div id="google_translate_element" ref={containerRef} className="google-translate-engine" aria-hidden="true" inert="" />
     </div>
   );
 }

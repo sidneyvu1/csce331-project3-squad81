@@ -123,7 +123,6 @@ const text = {
     placeOrder: 'Place order',
     backToRewards: 'Back to rewards',
     assistantLauncher: 'Ask the assistant',
-    openAssistant: 'Open ordering assistant',
     assistant: 'Ordering assistant',
     closeAssistant: 'Close assistant',
     assistantGreeting: 'Hi! I can help you pick a drink, answer menu questions, or add drinks to your cart. What are you in the mood for?',

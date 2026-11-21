@@ -9,7 +9,7 @@ export default function PortalHub() {
   const { language } = useLanguage();
 
   return (
-    <div className="hub-container" lang={language === 'zh' ? 'zh-CN' : language}>
+    <main className="hub-container" lang={language === 'zh' ? 'zh-CN' : language}>
       <header className="hub-header">
         <h1>{t(language, 'portalTitle')}</h1>
         <StaffControls language={language} />
@@ -37,6 +37,6 @@ export default function PortalHub() {
           <p>{t(language, 'viewManageOrders')}</p>
         </Link>
       </div>
-    </div>
+    </main>
   );
 }

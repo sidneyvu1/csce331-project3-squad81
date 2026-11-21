@@ -346,7 +346,7 @@
   
   .button-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
     max-width: 800px;
     width: 100%;
@@ -1122,6 +1122,9 @@
   }
   
   .menu-item-modal-close {
+    flex: 0 0 44px;
+    min-width: 44px;
+    min-height: 44px;
     border: 0;
     background: transparent;
     color: var(--color-muted);
@@ -1753,3 +1756,11 @@
 dialog.menu-item-modal { margin: auto; border: 0; }
 dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
 .assistant-header h2 { margin: 0; font-size: inherit; }
+
+  /* Accessibility: reflow and keyboard access */
+  @media (max-width: 560px) {
+    .button-grid { grid-template-columns: minmax(0, 1fr); }
+    .hub-button { padding: 24px; text-align: center; }
+    .hub-container h1 { font-size: 32px; }
+  }
+  .inventory-table-scroll:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

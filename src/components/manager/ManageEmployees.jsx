@@ -47,7 +47,7 @@ function EmployeesRow({ employee, onUpdate }) {
 
 export default function ManageEmployees({ employees, onUpdate }) {
   return (
-    <div className="inventory-table-scroll">
+    <div className="inventory-table-scroll" role="region" aria-label="Employees table" tabIndex={0}>
       <table className="inventory-table">
         <caption className="inventory-table-caption">Employees</caption>
         <thead><tr><th scope="col">ID</th><th scope="col">First Name</th><th scope="col">Last Name</th><th scope="col">Role</th><th scope="col">Wage</th></tr></thead>

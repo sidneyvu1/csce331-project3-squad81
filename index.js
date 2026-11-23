@@ -65,6 +65,73 @@ app.get('/api/employees', ...requireRoles('manager'), async (req, res) => {
         res.status(500).json({ error: 'Unable to load employees.' });
     }
 });
+// manage menu api routes
+app.post('/api/menu/add', ...requireRoles('manager'), async (req, res) => {
+    const item_name = String(req.body?.item_name);
+    const menu_category = String(req.body?.menu_category);
+    const price = req.body?.price;
+    
+    if (typeof price !== 'number' || !isFinite(price) || price <= 0) {
+        return res.status(400).json({ error: 'Provide a valid non negative price' });
+    }
+    try {
+        const { rows } = await pool.query(
+            'INSERT INTO menu_items (name, category, price) VALUES ($1, $2, $3) RETURNING menu_item_id;',
+            [item_name, menu_category, price]
+        );
+        res.json({ item: rows[0] });
+    } catch (error) {
+        console.error('Unable to add menu item:', error);
+        res.status(500).json({ error: 'Unable to add menu item.' });
+    }
+});
+
+app.delete('/api/menu/:id/delete', ...requireRoles('manager'), async (req, res) => {
+    const id = Number(req.params.id);
+   
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'Provide a valid menu ID' });
+    }
+    try {
+        const { rows } = await pool.query(
+            'DELETE FROM menu_items WHERE menu_item_id = $1 RETURNING *;',
+            [id]
+        );
+        if (!rows.length) {
+            return res.status(404).json({error: 'Menu item not found.'});
+        }
+        res.json({ item: rows[0] });
+    } catch (error) {
+        console.error('Unable to delete menu item:', error);
+        res.status(500).json({ error: 'Unable to delete menu item.' });
+    }
+});
+
+app.patch('/api/menu/:id/update', ...requireRoles('manager'), async (req, res) => {
+    const id = Number(req.params.id);
+    const item_name = String(req.body?.item_name);
+    const menu_category = String(req.body?.menu_category);
+    const price = req.body?.price;
+    
+    if (typeof price !== 'number' || !isFinite(price) || price <= 0 ||
+        !Number.isSafeInteger(id) || id <= 0)
+        {
+        return res.status(400).json({ error: 'Provide a valid item ID and positive price.' });
+    }
+    try {
+        const { rows } = await pool.query(
+            'UPDATE menu_items SET name = $1, category = $2, price = $3 WHERE menu_item_id = $4 RETURNING *;',
+            [item_name, menu_category, price, id]
+        );
+        if (!rows.length) {
+            return res.status(404).json({error: 'Menu item not found.'});
+        }
+        res.json({ item: rows[0] });
+    } catch (error) {
+        console.error('Unable to update menu item:', error);
+        res.status(500).json({ error: 'Unable to update menu item.' });
+    }
+});
 
 //inventory
 app.get('/api/inventory', ...requireRoles('manager'), async (req, res) => {

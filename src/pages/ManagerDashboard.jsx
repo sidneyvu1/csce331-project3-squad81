@@ -116,6 +116,32 @@ export default function ManagerDashboard() {
   const visible = inventory.filter((item) => (!lowOnly || restock.includes(item)) && `${item.item_name} ${item.category}`.toLowerCase().includes(search.toLowerCase()));
   const metrics = [['Inventory Items', inventory.length], ['Low Stock', restock.length - criticalCount], ['Critical Items', criticalCount], ['Need Restock', restock.length]];
 
+  async function addMenuItem(newItem){
+    const data = await menuRequest('', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newItem)
+    });
+    setMenu(current => [...current,data.item]);
+  }
+
+  async function deleteMenuItem(menu_item_id) {
+    const data = await menuRequest('', `/${menu_item_id}`, {
+      method: 'DELETE',
+    });
+    setMenu(current => current.filter(item => menu_item_id !== menu_item_id));
+  }
+
+  async function updateMenuItem(menu_item_id, updatedItem) {
+    const data = await menuRequest('', `/${menu_item_id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newItem)
+    });
+    setMenu(current => current.map(item => item.menu_item_id === menu_item_id ? data.item : item));
+  }
+
+  
   return (
     <div className="page-container manager-page">
       <header className="page-header">
@@ -156,7 +182,7 @@ export default function ManagerDashboard() {
           : section === 'Employees' ? (
             <ManageEmployees employees={employees} />
           ) : section === 'Menu' ? (
-            <ManageMenu menuItems = {menu} /> ):
+            <ManageMenu menuItems={menu} onAdd={addMenuItem} onUpdate={updateMenuItem} onDelete={deleteMenuItem} /> ):
           (
             <section className="cashier-menu manager-placeholder">
               <div className="cashier-menu-heading">

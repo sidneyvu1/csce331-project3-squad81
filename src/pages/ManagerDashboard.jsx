@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import InventoryTable, { inventoryStatus } from '../components/manager/InventoryTable';
 import ManageEmployees from '../components/manager/ManageEmployees';
 import ManageMenu from '../components/manager/ManageMenu';
+import Reports from '../components/manager/Reports';
+
 import './pages.css';
 
 async function inventoryRequest(staffFetch, path = '', options) {
@@ -141,7 +143,7 @@ export default function ManagerDashboard() {
     setMenu(current => current.map(item => item.menu_item_id === menu_item_id ? data.item : item));
   }
 
-  
+
   return (
     <div className="page-container manager-page">
       <header className="page-header">
@@ -170,8 +172,6 @@ export default function ManagerDashboard() {
             </section>
             <aside className="cashier-cart manager-insights" aria-labelledby="insights-title">
               <header className="cashier-cart-header"><h2 id="insights-title">Inventory Insights</h2></header>
-              <section><h3>Weekly Activity</h3><p>Weekly trends are unavailable, since no weekly history exists yet.</p></section>
-              <section><h3>Today</h3><p>Daily trends are unavailable until inventory history is updated.</p></section>
               <section><h3>Restock Recommendations</h3>
                 {loading ? <p>Loading recommendations…</p> : error ? <p>Inventory is unavailable.</p> : restock.length ? <ul className="inventory-restock">{restock.map((item) => <li key={item.inventory_id}><strong>{item.item_name}</strong><span>{item.quantity_on_hand} {item.unit} remaining · {inventoryStatus(item)}</span></li>)}</ul> : <p>All configured stock levels are above their reorder thresholds.</p>}
               </section>
@@ -182,24 +182,10 @@ export default function ManagerDashboard() {
           : section === 'Employees' ? (
             <ManageEmployees employees={employees} />
           ) : section === 'Menu' ? (
-            <ManageMenu menuItems={menu} onAdd={addMenuItem} onUpdate={updateMenuItem} onDelete={deleteMenuItem} /> ):
-          (
-            <section className="cashier-menu manager-placeholder">
-              <div className="cashier-menu-heading">
-                <h2>{section}</h2>
-                <p>
-                  {section} management is not available yet.
-                </p>
-              </div>
-
-              <button
-                className="manager-small-button"
-                type="button"
-                onClick={() => setSection('Overview')}
-              >
-                Go to Overview
-              </button>
-            </section>)}
+            <ManageMenu menuItems={menu} onAdd={addMenuItem} onUpdate={updateMenuItem} onDelete={deleteMenuItem} /> 
+          ): section === 'Reports' ? (
+            <Reports staffFetch={staffFetch} />
+          ): null}   
           </main>
        </div>
      );

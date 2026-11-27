@@ -321,6 +321,16 @@
     font-weight: 500;
   }
 
+  .kiosk-weather-recommendation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 4px;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 18px;
+    font-weight: 600;
+  }
   /* Hub Page */
   .hub-container {
     display: flex;

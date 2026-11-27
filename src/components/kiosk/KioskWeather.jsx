@@ -60,6 +60,13 @@ function WeatherIcon({ icon }) {
   );
 }
 
+function getRecommendation(temp) {
+  if (temp < 55) return "classic oolong tea"; 
+  if (temp < 75) return "strawberry matcha fresh milk"; 
+  if (temp < 85) return "berry green burst";
+  else return "mango ice blended";
+}
+
 export default function KioskWeather() {
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -115,7 +122,9 @@ export default function KioskWeather() {
   if (!weather) {
     return <p>Weather is unavailable.</p>;
   }
-
+  
+  const recommendation = getRecommendation(weather.temperature);
+  
   return (
    <section className="kiosk-weather" aria-labelledby="kiosk-weather-title">
       <WeatherIcon icon={weather.icon} />
@@ -137,6 +146,10 @@ export default function KioskWeather() {
 
           <span>Humidity: {weather.humidity}%</span>
         </div>
+
+        <p className = "kiosk-weather-recommendation">
+          Recommended drink: {recommendation} 
+        </p>
       </div>
     </section>
   );

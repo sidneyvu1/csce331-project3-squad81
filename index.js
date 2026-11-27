@@ -40,16 +40,71 @@ app.get('/api/auth/me', ...requireRoles('manager', 'cashier', 'kitchen'), (req, 
 
 // API Routes
 //manager reports
-app.get('/api/reports', ...requireRoles('manager'), async (req, res) => {
+function isValidDate(str) {
+    return (/^\d{4}-\d{2}-\d{2}$/.test(str) && !isNaN(Date.parse(str)));
+}
+
+app.get('/api/reports/topdrinks', ...requireRoles('manager'), async (req, res) => {
+    const date_begin = req.query.date_begin;
+    const date_end = req.query.date_end;
+    const beginDate = new Date(date_begin);
+    const endDate = new Date(date_end);
+    const maxDays = 366;
+    
+    if (!date_begin || !date_end || !isValidDate(date_begin) || !isValidDate(date_end)) {
+        return res.status(400).json({ error: 'Provide a valid beginning and end date' });
+    }
+
+    if (beginDate > endDate){
+        return res.status(400).json({ error: 'Provide a beginning date that is before an ending date'});
+    }
+
+    if ((endDate - beginDate)/ (1000*60*60*24) > 366){
+        return res.status(400).json({ error: 'date range is too big'});
+    }
+
     try {
         const { rows } = await pool.query(
         "SELECT m.name, SUM(oi.quantity) AS sold FROM order_items oi JOIN menu_items m ON m.menu_item_id = oi.menu_item_id "
-        + "JOIN orders o ON o.order_id = oi.order_id GROUP BY m.name ORDER BY sold DESC LIMIT 10;"
+        + "JOIN orders o ON o.order_id = oi.order_id WHERE o.order_time::date BETWEEN $1 AND $2 GROUP BY m.name ORDER BY sold DESC LIMIT 10;",
+        [date_begin, date_end]
         );
-        res.json({ reports: rows });
+        res.json({ topDrinks: rows });
     } catch (error) {
         console.error('Unable to load top drink reports:', error);
         res.status(500).json({ error: 'Unable to load top drink reports.' });
+    }
+});
+
+app.get('/api/reports/sales', ... requireRoles('manager'), async (req, res) => {
+    const date_begin = req.query.date_begin;
+    const date_end = req.query.date_end;
+    const beginDate = new Date(date_begin);
+    const endDate = new Date(date_end);
+    const maxDays = 366;
+    
+    if (!date_begin || !date_end || !isValidDate(date_begin) || !isValidDate(date_end)) {
+        return res.status(400).json({ error: 'Provide a valid beginning and end date' });
+    }
+
+    if (beginDate > endDate){
+        return res.status(400).json({ error: 'Provide a beginning date that is before an ending date'});
+    }
+
+    if ((endDate - beginDate)/ (1000*60*60*24) > 366){
+        return res.status(400).json({ error: 'date range is too big'});
+    }
+
+    try{
+        const {rows} = await pool.query(
+            "SELECT order_time::date AS day, COUNT(*) AS orders, ROUND(SUM(total)::numeric, 2) AS sales "
+            + "FROM orders WHERE order_time::date BETWEEN $1 AND $2 GROUP BY order_time::date ORDER BY day;",
+            [date_begin, date_end]
+        );
+        res.json({sales:rows});
+    } catch (error) {
+        console.error('Unable to load sales per day', error);
+        res.status(500).json({error: 'Unable to load sales per day'})
     }
 });
 

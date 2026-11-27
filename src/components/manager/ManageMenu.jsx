@@ -56,8 +56,8 @@ function MenuRow({ menu_item, onUpdate }) {
           <td><input name="category" value={fields.category} onChange={handleChange} /></td>
           <td><input name="price" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
           <td>
-            <button disabled={saving} onClick={save}>Save</button>
-            <button disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
+            <button className="manager-small-button"  disabled={saving} onClick={save}>Save</button>
+            <button className="manager-small-button" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
             {error && <span style={{color: 'red'}}>{error}</span>}
           </td>
         </>
@@ -67,8 +67,8 @@ function MenuRow({ menu_item, onUpdate }) {
           <td>{menu_item.category}</td>
           <td>{menu_item.price}</td>
           <td>
-            <button onClick={() => setEditing(true)}>Edit</button>
-            <button onClick={() => onDelete(menu_item.menu_item_id)}>Delete</button>
+            <button className="manager-small-button" onClick={() => setEditing(true)}>Edit</button>
+            <button className="manager-small-button" onClick={() => onDelete(menu_item.menu_item_id)}>Delete</button>
           </td>
         </>
       )}
@@ -115,7 +115,7 @@ function AddMenuRow({ onAdd }) {
       <td><input name="category" value={fields.category} onChange={handleChange}/></td>
       <td><input name="price" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
       <td>
-        <button disabled={saving} onClick={save}>Add</button>
+        <button className="manager-small-button" disabled={saving} onClick={save}>Add</button>
         {error && <span style={{color: 'red'}}>{error}</span>}
       </td>
     </tr>
@@ -151,3 +151,5 @@ export default function ManageMenu({ menuItems, onAdd, onUpdate, onDelete }) {
     </div>
   );
 }
+
+//fix add button class types and extra column for edit and delete

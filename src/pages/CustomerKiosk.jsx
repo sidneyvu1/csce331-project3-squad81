@@ -395,7 +395,11 @@ export default function CustomerKiosk() {
         )}
       </main>
 
-      {checkoutStep === 'menu' && <div data-read-aloud-private><AssistantChat language={selectedLanguage} disabled={submittingOrder} onAddItems={addAssistantItems} /></div>}
+      {checkoutStep === 'menu' && (
+        <div data-read-aloud-private>
+          <AssistantChat language={selectedLanguage} disabled={submittingOrder} onAddItems={addAssistantItems} />
+        </div>
+      )}
 
       {selectedItem && (
         <DrinkCustomizationModal

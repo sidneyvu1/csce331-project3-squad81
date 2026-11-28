@@ -1828,3 +1828,54 @@ dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
     .menu-item-card { min-height: 128px; padding: 14px; }
     .menu-item-icon { flex-basis: 48px; width: 48px; height: 60px; }
   }
+
+  .manager-reports { width: 100%; min-width: 0; }
+  .manager-reports h2 { margin: 0 0 16px; }
+  .reports-date-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+  .reports-date-form label { display: grid; gap: 6px; font-weight: 600; }
+  .reports-date-form input {
+    min-height: 38px;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+  }
+  .reports-status:empty { margin: 0; }
+  .reports-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+    align-items: start;
+    gap: 16px;
+  }
+  .reports-results > section {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+  }
+  .reports-results header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+  .reports-results h3 { margin: 0; }
+  .reports-results caption { padding: 12px 0 8px; text-align: left; font-weight: 600; }
+  .reports-chart { margin: 16px 0; color: var(--color-ink); }
+  .reports-sales-plot { display: flex; gap: 10px; height: 170px; }
+  .reports-axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+  .reports-sales-bars {
+    flex: 1;
+    display: flex;
+    align-items: end;
+    gap: 1px;
+    min-width: 0;
+    border-block: 1px solid var(--color-border-strong);
+    background: var(--color-surface-soft);
+  }
+  .reports-sales-bars > div { flex: 1; background: var(--color-accent); }
+  .reports-date-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+  .reports-axis, .reports-date-axis { font-size: .875rem; font-variant-numeric: tabular-nums; }
+  .reports-sellers-bars { display: grid; gap: 10px; }
+  .reports-sellers-bars > div > :first-child { display: flex; justify-content: space-between; gap: 8px; }
+  .reports-bar-track { height: 8px; margin-top: 4px; border-radius: 4px; background: var(--color-surface-hover); }
+  .reports-bar-track > div { height: 100%; border-radius: inherit; background: var(--color-accent); }

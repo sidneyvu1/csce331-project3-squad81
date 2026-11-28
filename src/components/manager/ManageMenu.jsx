@@ -21,20 +21,6 @@ function MenuRow({ menu_item, onUpdate }) {
 
   async function save(event) {
     event.preventDefault();
-    setSaving(true);
-    setError('');
-    try {
-      await onUpdate(menu_item.menu_item_id, fields);
-      setEditing(false);
-    } catch (failure) {
-      setError(failure.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function save(event) {
-    event.preventDefault();
 
     setSaving(true);
     setError('');
@@ -52,13 +38,13 @@ function MenuRow({ menu_item, onUpdate }) {
       <th scope="row">{menu_item.menu_item_id}</th>
       {editing ? (
         <>
-          <td><input name="name" value={fields.name} onChange={handleChange} /></td>
-          <td><input name="category" value={fields.category} onChange={handleChange} /></td>
-          <td><input name="price" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
+          <td><input name="name" aria-label="Item name" value={fields.name} onChange={handleChange} /></td>
+          <td><input name="category" aria-label="Category" value={fields.category} onChange={handleChange} /></td>
+          <td><input name="price" aria-label="Price" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
           <td>
             <button className="manager-small-button"  disabled={saving} onClick={save}>Save</button>
             <button className="manager-small-button" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
-            {error && <span style={{color: 'red'}}>{error}</span>}
+            {error && <span className="menu-error" role="alert">{error}</span>}
           </td>
         </>
       ) : (
@@ -111,12 +97,12 @@ function AddMenuRow({ onAdd }) {
   return (
     <tr>
       <td></td>
-      <td><input name="name" value={fields.name} onChange={handleChange} /></td>
-      <td><input name="category" value={fields.category} onChange={handleChange}/></td>
-      <td><input name="price" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
+      <td><input name="name" aria-label="New item name" value={fields.name} onChange={handleChange} /></td>
+      <td><input name="category" aria-label="New item category" value={fields.category} onChange={handleChange}/></td>
+      <td><input name="price" aria-label="New item price" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
       <td>
         <button className="manager-small-button" disabled={saving} onClick={save}>Add</button>
-        {error && <span style={{color: 'red'}}>{error}</span>}
+        {error && <span className="menu-error" role="alert">{error}</span>}
       </td>
     </tr>
   );

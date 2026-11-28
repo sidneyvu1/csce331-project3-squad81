@@ -108,6 +108,7 @@ export default function CashierOrderBoard({
                 key={item.menu_item_id}
                 type="button"
                 disabled={disabled}
+                aria-pressed={selectedItem?.menu_item_id === item.menu_item_id}
                 onClick={() => selectItem(item)}
               >
                 <DrinkIllustration className="pos-popular-icon" name={item.name} />
@@ -161,6 +162,7 @@ export default function CashierOrderBoard({
                 key={item.menu_item_id}
                 type="button"
                 disabled={disabled}
+                aria-pressed={selectedItem?.menu_item_id === item.menu_item_id}
                 onClick={() => selectItem(item)}
               >
                 <DrinkIllustration className="pos-drink-icon" name={item.name} />
@@ -260,7 +262,7 @@ export default function CashierOrderBoard({
                 toppings={selectedToppingItems}
               />
               <div className="pos-preview-details">
-                <h3>{selectedItem.name}</h3>
+                <h2>{selectedItem.name}</h2>
                 <p>{sugarLevel} sugar · {ICE_LEVELS.find((level) => level.value === iceLevel).label.toLowerCase()}</p>
                 {selectedToppingItems.length > 0 && (
                   <p>{selectedToppingItems.map((topping) => topping.name).join(', ')}</p>

@@ -32,6 +32,7 @@ const text = {
     loadingMenu: 'Loading menu…',
     noMenuItems: 'There are no menu items available.',
     currentOrder: 'Current Order',
+    readMyOrder: 'Read my order',
     drink: 'drink',
     drinks: 'drinks',
     emptyOrder: 'Your order is empty. Select a drink to get started.',

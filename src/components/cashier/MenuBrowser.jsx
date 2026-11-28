@@ -71,10 +71,10 @@ export default function MenuBrowser({ menuItems, loading, error, disabled, onSel
                 disabled={disabled}
                 onClick={() => onSelectItem(item)}
               >
-                <div className="menu-item-details">
-                  <h4>{item.name}</h4>
-                  <p>${Number(item.price).toFixed(2)}</p>
-                </div>
+                <span className="menu-item-details">
+                  <strong className="menu-item-name">{item.name}</strong>
+                  <span className="menu-item-price">${Number(item.price).toFixed(2)}</span>
+                </span>
                 <DrinkIllustration className="menu-item-icon" name={item.name} />
               </button>
             ))}

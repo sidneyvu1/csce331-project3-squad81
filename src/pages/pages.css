@@ -840,7 +840,8 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   }
   
-  .menu-item-card h4 {
+  .menu-item-card .menu-item-name {
+    display: block;
     margin: 0 0 12px;
     color: var(--color-ink);
     font-size: 16px;
@@ -876,7 +877,8 @@
     height: 100px;
   }
 
-  .menu-item-card p {
+  .menu-item-card .menu-item-price {
+    display: block;
     margin: 0;
     color: var(--color-muted);
   }
@@ -1618,7 +1620,7 @@
 
   .pos-preview-cup { flex: 0 0 90px; width: 90px; height: 100px; }
   .pos-preview-details { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
-  .pos-preview-details h3 { margin: 0; color: var(--color-ink); font-size: 17px; }
+  .pos-preview-details h2 { margin: 0; color: var(--color-ink); font-size: 17px; }
   .pos-preview-details p { margin: 0; color: var(--color-muted); font-size: 13px; overflow-wrap: anywhere; }
   .pos-preview-empty { width: 100%; margin: 0; color: var(--color-muted); line-height: 1.5; text-align: center; }
 
@@ -1670,7 +1672,7 @@
   }
   .menu-categories .menu-category { flex: 0 0 auto; }
   .menu-item-grid { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
-  .menu-item-card h4 { overflow-wrap: anywhere; }
+  .menu-item-card .menu-item-name { overflow-wrap: anywhere; }
 
   @media (max-width: 1000px) {
     .cashier-menu { overflow: visible; }

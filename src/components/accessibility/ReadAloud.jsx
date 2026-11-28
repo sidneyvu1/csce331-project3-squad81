@@ -1,5 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../kiosk/LanguageContext';
+
+const OrderSpeechContext = createContext(null);
+
+export function useOrderSpeech() {
+  return useContext(OrderSpeechContext);
+}
 
 const READABLE = 'button, a, label, h1, h2, h3, h4, p, dt, dd, legend, [data-read-aloud]';
 const OMIT = 'input, textarea, select, script, style, svg, [hidden], [aria-hidden="true"], [data-read-aloud-private], [data-read-aloud-controls]';
@@ -23,11 +29,13 @@ export default function ReadAloud({ children }) {
   const content = useRef(null);
   const timer = useRef(null);
   const active = useRef(null);
+  const orderSpeech = useRef(null);
   const supported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
   const stop = useCallback(() => {
     clearTimeout(timer.current);
     active.current = null;
+    orderSpeech.current = null;
     if (supported) window.speechSynthesis.cancel();
   }, [supported]);
   useEffect(() => { stop(); return stop; }, [stop, language]);
@@ -37,7 +45,7 @@ export default function ReadAloud({ children }) {
     return () => document.removeEventListener('visibilitychange', hide);
   }, [stop]);
 
-  function speak(text) {
+  function speak(text, readOrder = false) {
     stop();
     if (!supported || !text) return;
     const utterance = new SpeechSynthesisUtterance(text);
@@ -46,15 +54,21 @@ export default function ReadAloud({ children }) {
     const voices = window.speechSynthesis.getVoices();
     const voice = voices.find((candidate) => candidate.lang.toLowerCase() === utterance.lang.toLowerCase()) || voices.find((candidate) => candidate.lang.split('-')[0] === language);
     if (voice) utterance.voice = voice;
+    if (readOrder) orderSpeech.current = utterance;
+    function finish() {
+      if (orderSpeech.current === utterance) orderSpeech.current = null;
+    }
+    utterance.onend = finish;
     utterance.onerror = (event) => {
-      if (!['canceled', 'interrupted'].includes(event.error)) setMessage('Audio could not play. Try Read this screen again.');
+      finish();
+      if (!['canceled', 'interrupted'].includes(event.error)) setMessage('Audio could not play. Try again.');
     };
     setMessage('');
     window.speechSynthesis.speak(utterance);
   }
 
   function schedule(element) {
-    if (!enabled || !element || active.current === element) return;
+    if (orderSpeech.current || !enabled || !element || active.current === element) return;
     const text = readableText(element);
     stop();
     if (!text) return;
@@ -81,20 +95,22 @@ export default function ReadAloud({ children }) {
         if (!enabled) speak('Read aloud enabled. Hover over text or use the Tab key to hear it.');
       }}>Read aloud: {enabled ? 'On' : 'Off'}</button>
       <button type="button" disabled={!supported || !enabled} onClick={readScreen}>Read this screen</button>
-      <button type="button" disabled={!supported || !enabled} onClick={stop}>Stop reading</button>
+      <button type="button" disabled={!supported} onClick={stop}>Stop reading</button>
       <span role="status">{!supported ? 'Read aloud is not supported in this browser.' : message || 'Optional audio help. Hover or use keyboard focus.'}</span>
     </section>
     <div ref={content}
       onPointerOver={(event) => { if (event.pointerType !== 'touch') schedule(event.target.closest(READABLE)); }}
       onPointerOut={(event) => {
         const element = event.target.closest(READABLE);
-        if (element && !element.contains(event.relatedTarget)) stop();
+        if (!orderSpeech.current && element && !element.contains(event.relatedTarget)) stop();
       }}
       onFocusCapture={(event) => schedule(event.target)}
-      onBlurCapture={stop}
+      onBlurCapture={() => { if (!orderSpeech.current) stop(); }}
       onClickCapture={stop}
       onKeyDownCapture={(event) => { if (event.key === 'Escape') stop(); }}>
-      {children}
+      <OrderSpeechContext.Provider value={supported ? (text) => speak(text, true) : null}>
+        {children}
+      </OrderSpeechContext.Provider>
     </div>
   </div>;
 }

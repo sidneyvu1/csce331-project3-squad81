@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useOrderSpeech } from '../accessibility/ReadAloud';
 import { cartAnnouncement } from '../accessibility/cartAnnouncement.mjs';
 import { translate as t } from '../kiosk/kioskText';
 
@@ -24,6 +25,7 @@ export default function CartPanel({
   submitLabel = 'Submit Order',
   language = 'en'
 }) {
+  const speakOrder = useOrderSpeech();
   const previousCart = useRef(cart);
   const heading = useRef(null);
   const [announcement, setAnnouncement] = useState('');
@@ -37,6 +39,34 @@ export default function CartPanel({
     return `$${(cents / 100).toFixed(2)}`;
   }
 
+  function formatToppings(item) {
+    return item.toppings.map((topping) => `${topping.name}${Number.isInteger(topping.price_cents) ? ` (+${formatCurrency(topping.price_cents)} ${t(language, 'each')})` : ''}`).join(', ');
+  }
+
+  function readOrder() {
+    const items = cart.map((item) => {
+      const unitCents = Math.round(item.unit_price * 100);
+      const details = [
+        `${item.quantity} × ${item.name}`,
+        `${formatCurrency(unitCents)} ${t(language, 'each')}`,
+        `${t(language, 'sugar')}: ${item.sugar_level}`,
+        `${t(language, 'ice')}: ${formatIceLevel(language, item.ice_level)}`
+      ];
+      if (item.toppings.length) {
+        details.push(`${t(language, 'toppings')}: ${formatToppings(item)}`);
+      }
+      details.push(`${t(language, 'total')}: ${formatCurrency(unitCents * item.quantity)}`);
+      return details.join('. ');
+    });
+    speakOrder([
+      t(language, 'currentOrder'),
+      ...items,
+      `${t(language, 'subtotal')}: ${formatCurrency(subtotalCents)}`,
+      `${t(language, 'tax')}: ${formatCurrency(taxCents)}`,
+      `${t(language, 'orderTotal')}: ${formatCurrency(totalCents)}`
+    ].join('. '));
+  }
+
   return (
     <aside className="cashier-cart" aria-label={t(language, 'currentOrder')} aria-busy={submitting}>
       <header className="cashier-cart-header">
@@ -44,6 +74,11 @@ export default function CartPanel({
         <span>{drinkCount} {t(language, drinkCount === 1 ? 'drink' : 'drinks')}</span>
       </header>
 
+      {speakOrder && cart.length > 0 && (
+        <button className="home-button" type="button" onClick={readOrder} disabled={submitting}>
+          {t(language, 'readMyOrder')}
+        </button>
+      )}
       <p className="sr-only" role="status" aria-atomic="true">{announcement}</p>
       {cart.length === 0 ? (
         <p className="cart-empty-message">{t(language, 'emptyOrder')}</p>
@@ -79,7 +114,7 @@ export default function CartPanel({
                   <div><dt>{t(language, 'sugar')}</dt><dd>{item.sugar_level}</dd></div>
                   <div><dt>{t(language, 'ice')}</dt><dd>{formatIceLevel(language, item.ice_level)}</dd></div>
                   {item.toppings.length > 0 && (
-                    <div><dt>{t(language, 'toppings')}</dt><dd>{item.toppings.map((topping) => `${topping.name}${Number.isInteger(topping.price_cents) ? ` (+$${(topping.price_cents / 100).toFixed(2)} ${t(language, 'each')})` : ''}`).join(', ')}</dd></div>
+                    <div><dt>{t(language, 'toppings')}</dt><dd>{formatToppings(item)}</dd></div>
                   )}
                   {item.notes && (
                     <div data-read-aloud-private><dt>{t(language, 'notes')}</dt><dd>{item.notes}</dd></div>

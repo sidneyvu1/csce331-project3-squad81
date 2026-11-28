@@ -108,6 +108,84 @@ app.get('/api/reports/sales', ... requireRoles('manager'), async (req, res) => {
     }
 });
 
+const additionalReports = {
+    'inventory-usage': {
+        key: 'inventoryUsage',
+        sql: `
+            WITH ordered_items AS (
+                SELECT oi.menu_item_id, oi.quantity, oi.toppings
+                FROM order_items oi
+                JOIN orders o ON o.order_id = oi.order_id
+                WHERE o.order_time >= $1::date AND o.order_time < $2::date + 1
+            ), usage_entries AS (
+                SELECT recipe.inventory_id, oi.quantity::numeric * recipe.servings_used AS quantity_used
+                FROM ordered_items oi
+                JOIN menu_item_ingredients recipe ON recipe.menu_item_id = oi.menu_item_id
+                UNION ALL
+                SELECT (topping->>'inventory_id')::int, oi.quantity::numeric
+                FROM ordered_items oi
+                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(oi.toppings::jsonb) = 'array' THEN oi.toppings::jsonb ELSE '[]'::jsonb END) AS toppings(topping)
+                WHERE topping->>'inventory_id' ~ '^[0-9]+$'
+            )
+            SELECT i.inventory_id, i.item_name, i.unit, SUM(u.quantity_used) AS quantity_used
+            FROM usage_entries u
+            JOIN inventory i ON i.inventory_id = u.inventory_id
+            GROUP BY i.inventory_id, i.item_name, i.unit
+            ORDER BY i.item_name, i.inventory_id;
+        `
+    },
+    rewards: {
+        key: 'rewards',
+        single: true,
+        sql: `
+            WITH first_rewards_orders AS (
+                SELECT customer_id, MIN(order_time) AS enrolled_at
+                FROM orders
+                WHERE customer_id IS NOT NULL
+                GROUP BY customer_id
+            ), transaction_totals AS (
+                SELECT
+                    COALESCE(SUM(rt.points_delta) FILTER (
+                        WHERE rt.reason = 'earn' AND o.order_time >= $1::date AND o.order_time < $2::date + 1
+                    ), 0) AS points_earned,
+                    COALESCE(-SUM(rt.points_delta) FILTER (
+                        WHERE rt.reason = 'redeem' AND o.order_time >= $1::date AND o.order_time < $2::date + 1
+                    ), 0) AS points_redeemed,
+                    COALESCE(SUM(rt.points_delta) FILTER (WHERE o.order_time >= $2::date + 1), 0) AS later_change
+                FROM reward_transactions rt
+                JOIN orders o ON o.order_id = rt.order_id
+            )
+            SELECT
+                (SELECT COUNT(*) FROM first_rewards_orders
+                    WHERE enrolled_at >= $1::date AND enrolled_at < $2::date + 1) AS new_members,
+                points_earned,
+                points_redeemed,
+                (SELECT COALESCE(SUM(points), 0) FROM customers) - later_change AS outstanding_balance
+            FROM transaction_totals;
+        `
+    }
+};
+
+for (const [route, report] of Object.entries(additionalReports)) {
+    app.get(`/api/reports/${route}`, ...requireRoles('manager'), async (req, res) => {
+        const { date_begin: begin, date_end: end } = req.query;
+        const validDay = (value) => typeof value === 'string' && isValidDate(value)
+            && new Date(value).toISOString().slice(0, 10) === value;
+        if (!validDay(begin) || !validDay(end) || begin > end ||
+            Date.parse(end) - Date.parse(begin) > 366 * 86_400_000) {
+            return res.status(400).json({ error: 'Choose a valid date range up to 366 days apart.' });
+        }
+
+        try {
+            const { rows } = await pool.query(report.sql, [begin, end]);
+            res.json({ [report.key]: report.single ? rows[0] : rows });
+        } catch (error) {
+            console.error(`Unable to load report: ${route}`, error);
+            res.status(500).json({ error: 'Unable to load the requested report.' });
+        }
+    });
+}
+
 //employees
 app.get('/api/employees', ...requireRoles('manager'), async (req, res) => {
     try {

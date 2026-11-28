@@ -16,7 +16,7 @@
   "main": "index.js",
   "scripts": {
     "build": "vite build",
-    "dev": "concurrently \"npm start\" \"vite\"",
+    "dev": "concurrently \"node --watch index.js\" \"vite\"",
     "start": "node index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

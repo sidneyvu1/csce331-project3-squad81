@@ -1859,6 +1859,11 @@ dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
   }
   .reports-results header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
   .reports-results h3 { margin: 0; }
+  .reports-summary { margin: 12px 0; line-height: 1.6; color: var(--color-ink); }
+  .manager-reports :is(input, button):focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+  }
   .reports-results caption { padding: 12px 0 8px; text-align: left; font-weight: 600; }
   .reports-chart { margin: 16px 0; color: var(--color-ink); }
   .reports-sales-plot { display: flex; gap: 10px; height: 170px; }

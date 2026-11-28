@@ -12,14 +12,17 @@ function dateValue(date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-async function fetchReport(staffFetch, report, query) {
+async function fetchReport(staffFetch, report, key, query) {
   const response = await staffFetch(`/api/reports/${report}?${query}`);
   const data = await response.json().catch(() => null);
-  const rows = data?.[report === 'topdrinks' ? 'topDrinks' : 'sales'];
-  if (!response.ok || !Array.isArray(rows)) {
+  const result = data?.[key];
+  if (response.status === 404) {
+    throw new Error('This report endpoint is unavailable. Make sure the backend is running the current version.');
+  }
+  if (!response.ok || !result) {
     throw new Error(data?.error || 'Unable to load reports. Try again.');
   }
-  return rows;
+  return result;
 }
 
 function downloadCsv(filename, headers, rows) {
@@ -76,6 +79,27 @@ function TopSellersChart({ rows }) {
   );
 }
 
+function SalesSummary({ rows }) {
+  const total = rows.reduce((sum, row) => sum + row.sales, 0);
+  const orders = rows.reduce((sum, row) => sum + row.orders, 0);
+  const busiestDay = rows.reduce((highest, row) => row.sales > highest.sales ? row : highest);
+  return (
+    <p className="reports-summary">
+      <strong>{currency.format(total)}</strong> in sales across {orders} {orders === 1 ? 'order' : 'orders'}.
+      {' '}Highest daily sales: {currency.format(busiestDay.sales)} on {dateLabel.format(Date.parse(busiestDay.day))}.
+    </p>
+  );
+}
+
+function TopSellersSummary({ rows }) {
+  const highest = Math.max(...rows.map(({ sold }) => sold));
+  const leaders = rows.filter(({ sold }) => sold === highest);
+  if (leaders.length > 1) {
+    return <p className="reports-summary"><strong>{leaders.length} drinks tied for first</strong> at {highest} sold each.</p>;
+  }
+  return <p className="reports-summary"><strong>{leaders[0].name}</strong> sold the most, with {highest} {highest === 1 ? 'drink' : 'drinks'} sold.</p>;
+}
+
 function ReportTable({ caption, headers, rows }) {
   return (
     <div className="inventory-table-scroll">
@@ -95,6 +119,60 @@ function ReportTable({ caption, headers, rows }) {
   );
 }
 
+const rewardMetrics = [
+  ['new_members', 'New members'],
+  ['points_earned', 'Points earned'],
+  ['points_redeemed', 'Points redeemed'],
+  ['outstanding_balance', 'Outstanding points at end of range']
+];
+const inventoryHeaders = ['Inventory item', 'Quantity used', 'Unit'];
+const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
+
+function RewardsActivity({ data, filenameRange }) {
+  const rows = rewardMetrics.map(([key, label]) => [label, Number(data[key])]);
+  const hasActivity = rows.slice(0, 3).some(([, value]) => value !== 0);
+  return (
+    <section aria-labelledby="reports-rewards">
+      <header>
+        <h3 id="reports-rewards">Rewards activity</h3>
+        <button className="manager-small-button" type="button" onClick={() => downloadCsv(
+          `rewards_${filenameRange}.csv`, ['Metric', 'Value'], rows
+        )}>Download rewards CSV</button>
+      </header>
+      {!hasActivity && <p>No new members or points activity in this date range.</p>}
+      <ReportTable caption="Rewards totals" headers={['Metric', 'Value']} rows={rows.map(
+        ([label, value]) => [label, label, number.format(value)]
+      )} />
+    </section>
+  );
+}
+
+function InventoryUsage({ rows, filenameRange }) {
+  return (
+    <section aria-labelledby="reports-inventory-usage">
+      <header>
+        <h3 id="reports-inventory-usage">Inventory usage</h3>
+        {rows.length > 0 && <button className="manager-small-button" type="button" onClick={() => downloadCsv(
+          `inventory_usage_${filenameRange}.csv`, inventoryHeaders,
+          rows.map(({ item_name, quantity_used, unit }) => [item_name, Number(quantity_used), unit])
+        )}>Download inventory usage CSV</button>}
+      </header>
+      {rows.length > 0 ? (
+        <>
+          <p className="reports-summary">Estimated from orders, their recorded toppings, and the current recipes.</p>
+          <ReportTable caption="Inventory used by orders" headers={inventoryHeaders} rows={rows.map(
+            ({ inventory_id, item_name, quantity_used, unit }) => [inventory_id, item_name, number.format(quantity_used), unit]
+          )} />
+        </>
+      ) : <p>No inventory usage in this date range.</p>}
+    </section>
+  );
+}
+
+function ReportError({ result }) {
+  return <p className="menu-error" role="alert">{result.reason?.message || 'Unable to load this report.'}</p>;
+}
+
 export default function Reports({ staffFetch }) {
   const [end, setEnd] = useState(() => dateValue(new Date()));
   const [begin, setBegin] = useState(() => {
@@ -104,27 +182,26 @@ export default function Reports({ staffFetch }) {
   });
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
 
   async function loadReports(event) {
     event.preventDefault();
     setLoading(true);
     setReport(null);
-    setError('');
     try {
       const query = new URLSearchParams({ date_begin: begin, date_end: end });
-      const [drinks, sales] = await Promise.all([
-        fetchReport(staffFetch, 'topdrinks', query),
-        fetchReport(staffFetch, 'sales', query)
-      ]);
-      setReport({
-        begin,
-        end,
-        drinks: drinks.map(({ name, sold }) => ({ name, sold: Number(sold) })),
-        sales: sales.map(({ day, orders, sales }) => ({ day: day.slice(0, 10), orders: Number(orders), sales: Number(sales) }))
-      });
-    } catch (failure) {
-      setError(failure.message);
+      const requests = {
+        sales: fetchReport(staffFetch, 'sales', 'sales', query).then((rows) => rows.map(
+          ({ day, orders, sales }) => ({ day: day.slice(0, 10), orders: Number(orders), sales: Number(sales) })
+        )),
+        drinks: fetchReport(staffFetch, 'topdrinks', 'topDrinks', query).then((rows) => rows.map(
+          ({ name, sold }) => ({ name, sold: Number(sold) })
+        )),
+        rewards: fetchReport(staffFetch, 'rewards', 'rewards', query),
+        inventoryUsage: fetchReport(staffFetch, 'inventory-usage', 'inventoryUsage', query)
+      };
+      const results = await Promise.allSettled(Object.values(requests));
+      const sections = Object.fromEntries(Object.keys(requests).map((key, index) => [key, results[index]]));
+      setReport({ begin, end, sections });
     } finally {
       setLoading(false);
     }
@@ -132,15 +209,14 @@ export default function Reports({ staffFetch }) {
 
   const salesHeaders = ['Date', 'Orders', 'Sales (USD)'];
   const sellerHeaders = ['Drink', 'Units sold'];
+  const sales = report?.sections.sales.value ?? [];
+  const drinks = report?.sections.drinks.value ?? [];
   const filenameRange = report && `${report.begin}_to_${report.end}`;
   let status = 'Choose a date range and load reports.';
   if (loading) status = 'Loading reports…';
-  else if (error) status = '';
   else if (report) {
     const range = `${dateLabel.format(Date.parse(report.begin))} to ${dateLabel.format(Date.parse(report.end))}`;
-    status = report.sales.length || report.drinks.length
-      ? `Showing reports for ${range}.`
-      : `No sales or top sellers for ${range}.`;
+    status = `Selected report dates: ${range}.`;
   }
 
   return (
@@ -152,33 +228,40 @@ export default function Reports({ staffFetch }) {
         <button className="manager-small-button" type="submit" disabled={loading}>Load reports</button>
       </form>
       <p className="reports-status" role="status" aria-atomic="true">{status}</p>
-      {error && <p className="menu-error" role="alert">{error}</p>}
       {report && (
         <div className="reports-results">
           <section aria-labelledby="reports-sales">
             <header>
               <h3 id="reports-sales">Sales over time</h3>
-              {report.sales.length > 0 && <button className="manager-small-button" type="button" onClick={() => downloadCsv(
-                `sales_${filenameRange}.csv`, salesHeaders, report.sales.map(({ day, orders, sales }) => [day, orders, sales.toFixed(2)])
+              {sales.length > 0 && <button className="manager-small-button" type="button" onClick={() => downloadCsv(
+                `sales_${filenameRange}.csv`, salesHeaders, sales.map(({ day, orders, sales }) => [day, orders, sales.toFixed(2)])
               )}>Download sales CSV</button>}
             </header>
-            {report.sales.length ? <>
-              <SalesChart rows={report.sales} begin={report.begin} end={report.end} />
-              <ReportTable caption="Daily sales data" headers={salesHeaders} rows={report.sales.map(({ day, orders, sales }) => [day, dateLabel.format(Date.parse(day)), orders, currency.format(sales)])} />
+            {report.sections.sales.status === 'rejected' ? <ReportError result={report.sections.sales} /> : sales.length ? <>
+              <SalesSummary rows={sales} />
+              <SalesChart rows={sales} begin={report.begin} end={report.end} />
+              <ReportTable caption="Daily sales data" headers={salesHeaders} rows={sales.map(({ day, orders, sales }) => [day, dateLabel.format(Date.parse(day)), orders, currency.format(sales)])} />
             </> : <p>No sales in this date range.</p>}
           </section>
           <section aria-labelledby="reports-sellers">
             <header>
               <h3 id="reports-sellers">Top sellers</h3>
-              {report.drinks.length > 0 && <button className="manager-small-button" type="button" onClick={() => downloadCsv(
-                `top_sellers_${filenameRange}.csv`, sellerHeaders, report.drinks.map(({ name, sold }) => [name, sold])
+              {drinks.length > 0 && <button className="manager-small-button" type="button" onClick={() => downloadCsv(
+                `top_sellers_${filenameRange}.csv`, sellerHeaders, drinks.map(({ name, sold }) => [name, sold])
               )}>Download top sellers CSV</button>}
             </header>
-            {report.drinks.length ? <>
-              <TopSellersChart rows={report.drinks} />
-              <ReportTable caption="Top sellers data" headers={sellerHeaders} rows={report.drinks.map(({ name, sold }) => [name, name, sold])} />
+            {report.sections.drinks.status === 'rejected' ? <ReportError result={report.sections.drinks} /> : drinks.length ? <>
+              <TopSellersSummary rows={drinks} />
+              <TopSellersChart rows={drinks} />
+              <ReportTable caption="Top sellers data" headers={sellerHeaders} rows={drinks.map(({ name, sold }) => [name, name, sold])} />
             </> : <p>No drinks sold in this date range.</p>}
           </section>
+          {report.sections.rewards.status === 'fulfilled'
+            ? <RewardsActivity data={report.sections.rewards.value} filenameRange={filenameRange} />
+            : <section><h3>Rewards activity</h3><ReportError result={report.sections.rewards} /></section>}
+          {report.sections.inventoryUsage.status === 'fulfilled'
+            ? <InventoryUsage rows={report.sections.inventoryUsage.value} filenameRange={filenameRange} />
+            : <section><h3>Inventory usage</h3><ReportError result={report.sections.inventoryUsage} /></section>}
         </div>
       )}
     </section>

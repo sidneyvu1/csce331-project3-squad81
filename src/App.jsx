@@ -1,5 +1,6 @@
 import React from 'react';
 import ReadAloud from './components/accessibility/ReadAloud';
+import TextSizeControls from './components/accessibility/TextSizeControls';
 import { StaffProvider, StaffRoute } from './auth/StaffAuth';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import PortalHub from './pages/PortalHub';
@@ -15,6 +16,7 @@ export default function App() {
     <LanguageProvider>
       <BrowserRouter>
         <StaffProvider>
+          <TextSizeControls />
           <LanguageSwitcher />
           <Routes>
             <Route path="/" element={<PortalHub />} />

@@ -12,7 +12,7 @@ const text = {
     language: 'Language',
     changeLanguage: 'Change language',
     startLabel: 'Start your order',
-    portalTitle: 'Bubble Tea POS System',
+    portalTitle: 'BobaTopia (Squad 81)',
     selectView: 'Select a view:',
     cashierScreen: 'Cashier Screen',
     processOrders: 'Process orders and payments',

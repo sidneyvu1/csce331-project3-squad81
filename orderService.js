@@ -346,4 +346,4 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
     }
 }
 
-module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS };
+module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS, normalizePhone, SUGAR_LEVELS, ICE_LEVELS };

@@ -148,7 +148,7 @@ export default function KioskWeather() {
         </div>
 
         <p className = "kiosk-weather-recommendation">
-          Recommended drink: {recommendation} 
+          Recommended drink: {recommendation.replace(/\b\w/g, (letter) => letter.toUpperCase())}
         </p>
       </div>
     </section>

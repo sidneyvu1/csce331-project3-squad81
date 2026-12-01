@@ -6,6 +6,7 @@ import MenuBrowser from '../components/cashier/MenuBrowser';
 import KioskCheckout from '../components/kiosk/KioskCheckout';
 import KioskPayment from '../components/kiosk/KioskPayment';
 import KioskRedeem from '../components/kiosk/KioskRedeem';
+import KioskSignature from '../components/kiosk/KioskSignature';
 import AssistantChat from '../components/kiosk/AssistantChat';
 import { kioskLanguages, translate as t } from '../components/kiosk/kioskText';
 import { useLanguage } from '../components/kiosk/LanguageContext';
@@ -58,6 +59,8 @@ export default function CustomerKiosk() {
   const [rewardsInfo, setRewardsInfo] = useState(null);
   const [redeemReward, setRedeemReward] = useState(false);
   const [lookingUpRewards, setLookingUpRewards] = useState(false);
+  const [signatureBusy, setSignatureBusy] = useState(false);
+  const [signatureError, setSignatureError] = useState('');
 
   useLayoutEffect(() => {
     setKioskWelcomeVisible(!hasStarted);
@@ -80,6 +83,44 @@ export default function CustomerKiosk() {
     setRewardsInfo(null);
   }
 
+  function nextStepAfterRewards(info) {
+    return info?.can_redeem && cart.length > 0 ? 'redeem' : 'payment';
+  }
+
+  async function signatureRequest(method, body) {
+    setSignatureBusy(true);
+    setSignatureError('');
+    try {
+      const response = await fetch('/api/rewards/signature', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: rewardsPhone, ...body })
+      });
+      const data = (response.headers.get('content-type') || '').includes('application/json') ? await response.json() : {};
+      if (!response.ok) throw new Error(data.error || 'Unable to update your signature drink.');
+      setRewardsInfo((current) => ({ ...current, signature: data.signature }));
+      return true;
+    } catch (failure) {
+      setSignatureError(describeFailure(failure, 'Unable to update your signature drink.'));
+      return false;
+    } finally {
+      setSignatureBusy(false);
+    }
+  }
+
+  function addSignatureToCart(signature) {
+    addToCart({
+      menu_item_id: signature.menu_item_id,
+      name: signature.name,
+      quantity: 1,
+      unit_price: signature.unit_price_cents / 100,
+      toppings: signature.toppings,
+      sugar_level: signature.sugar_level,
+      ice_level: signature.ice_level,
+      notes: `Signature drink: ${signature.name} (${signature.base_name})`
+    });
+  }
+
   async function continueFromRewards(normalizedPhone) {
     setRewardsPhone(normalizedPhone);
     setSubmitError('');
@@ -100,7 +141,8 @@ export default function CustomerKiosk() {
       const data = (response.headers.get('content-type') || '').includes('application/json') ? await response.json() : {};
       if (!response.ok) throw new Error(data.error || 'Unable to look up rewards.');
       setRewardsInfo(data);
-      setCheckoutStep(data.can_redeem && cart.length > 0 ? 'redeem' : 'payment');
+      setSignatureError('');
+      setCheckoutStep(data.signature_unlocked ? 'signature' : nextStepAfterRewards(data));
     } catch (lookupFailure) {
       setSubmitError(`${describeFailure(lookupFailure, 'Unable to look up rewards.')} You can try again or skip rewards.`);
     } finally {
@@ -331,6 +373,20 @@ export default function CustomerKiosk() {
             error={submitError}
             onPay={submitOrder}
             onBack={() => { setSubmitError(''); resetRewards(); setCheckoutStep('rewards'); }}
+          />
+        ) : checkoutStep === 'signature' && rewardsInfo?.signature_unlocked ? (
+          <KioskSignature
+            info={rewardsInfo}
+            menuItems={menuItems}
+            toppings={toppings}
+            language={selectedLanguage}
+            busy={signatureBusy}
+            error={signatureError}
+            onSave={(drink) => signatureRequest('POST', { drink })}
+            onDelete={() => signatureRequest('DELETE', {})}
+            onAddToCart={addSignatureToCart}
+            onContinue={() => setCheckoutStep(nextStepAfterRewards(rewardsInfo))}
+            onBack={() => { resetRewards(); setCheckoutStep('rewards'); }}
           />
         ) : checkoutStep === 'redeem' && rewardsInfo && cheapestItem ? (
           <KioskRedeem

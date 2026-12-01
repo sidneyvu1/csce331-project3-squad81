@@ -90,6 +90,7 @@ const text = {
     rewardsHeading: 'Add your rewards number',
     rewardsIntro: 'Enter your phone number for rewards, or skip to continue to payment.',
     phoneNumber: 'Phone number',
+    required: 'required',
     invalidPhone: 'Enter a 10-digit phone number, including the area code.',
     checkingRewards: 'Checking rewards…',
     addAndContinue: 'Add number & continue',

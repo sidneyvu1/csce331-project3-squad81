@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { translate as t } from './kioskText';
+import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
 
 const SUGAR_LEVELS = ['100%', '70%', '50%', '30%', '0%'];
 const ICE_LEVELS = [
@@ -18,8 +19,10 @@ export default function KioskSignature({
   const [editing, setEditing] = useState(!saved);
   const [name, setName] = useState(saved?.name ?? '');
   const [menuItemId, setMenuItemId] = useState(saved?.menu_item_id ?? menuItems[0]?.menu_item_id ?? '');
+  const [size, setSize] = useState(saved?.size ?? DEFAULT_SIZE);
   const [sugar, setSugar] = useState(saved?.sugar_level ?? '100%');
-  const [ice, setIce] = useState(saved?.ice_level ?? 'Regular');
+  const [hot, setHot] = useState(saved?.ice_level === 'Hot');
+  const [ice, setIce] = useState(saved?.ice_level && saved.ice_level !== 'Hot' ? saved.ice_level : 'Regular');
   const [toppingIds, setToppingIds] = useState(saved?.toppings.map((topping) => topping.inventory_id) ?? []);
   const [added, setAdded] = useState(false);
 
@@ -28,7 +31,7 @@ export default function KioskSignature({
   const base = menuItems.find((item) => item.menu_item_id === Number(menuItemId));
   const chosenToppings = toppingIds.map((id) => toppings.find((topping) => topping.inventory_id === id)).filter(Boolean);
   const previewCents = base
-    ? Math.round(Number(base.price) * 100) + chosenToppings.reduce((total, topping) => total + (topping.price_cents ?? 0), 0)
+    ? Math.round(Number(base.price) * 100) + sizePriceCents(size) + chosenToppings.reduce((total, topping) => total + (topping.price_cents ?? 0), 0)
     : 0;
 
   function toggleTopping(id) {
@@ -40,8 +43,9 @@ export default function KioskSignature({
     const ok = await onSave({
       name: name.trim(),
       menu_item_id: Number(menuItemId),
+      size,
       sugar_level: sugar,
-      ice_level: ice,
+      ice_level: hot ? 'Hot' : ice,
       toppings: toppingIds
     });
     if (ok) setEditing(false);
@@ -55,8 +59,10 @@ export default function KioskSignature({
   function startEditing() {
     setName(saved.name);
     setMenuItemId(saved.menu_item_id);
+    setSize(saved.size ?? DEFAULT_SIZE);
     setSugar(saved.sugar_level);
-    setIce(saved.ice_level);
+    setHot(saved.ice_level === 'Hot');
+    setIce(saved.ice_level === 'Hot' ? 'Regular' : saved.ice_level);
     setToppingIds(saved.toppings.map((topping) => topping.inventory_id));
     setEditing(true);
   }
@@ -70,7 +76,7 @@ export default function KioskSignature({
       {saved && !editing ? (
         <div className="kiosk-signature-card">
           <h3>{saved.name}</h3>
-          <p>{saved.base_name} · {t(language, 'sugar')}: {saved.sugar_level} · {t(language, 'ice')}: {t(language, ICE_LEVELS.find((level) => level.value === saved.ice_level)?.key ?? 'regularIce')}</p>
+          <p>{saved.base_name} · {t(language, `size${saved.size ?? DEFAULT_SIZE}`)} · {t(language, 'sugar')}: {saved.sugar_level} · {saved.ice_level === 'Hot' ? t(language, 'hot') : `${t(language, 'ice')}: ${t(language, ICE_LEVELS.find((level) => level.value === saved.ice_level)?.key ?? 'regularIce')}`}</p>
           {saved.toppings.length > 0 && <p>{t(language, 'toppings')}: {saved.toppings.map((topping) => topping.name).join(', ')}</p>}
           <p><strong>{money(saved.unit_price_cents)}</strong></p>
           <div className="kiosk-checkout-actions">
@@ -90,6 +96,17 @@ export default function KioskSignature({
               {menuItems.map((item) => <option key={item.menu_item_id} value={item.menu_item_id}>{item.name} (${Number(item.price).toFixed(2)})</option>)}
             </select>
           </label>
+          {info.signature_size_supported && (
+            <fieldset className="kiosk-signature-group">
+              <legend>{t(language, 'sizeLevel')}</legend>
+              {DRINK_SIZES.map(({ value, priceCents }) => (
+                <label className="kiosk-signature-chip" key={value}>
+                  <input type="radio" name="signature-size" checked={size === value} disabled={busy} onChange={() => setSize(value)} />
+                  <span>{t(language, `size${value}`)}{priceCents !== 0 && ` (${sizeDeltaLabel(priceCents)})`}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <fieldset className="kiosk-signature-group">
             <legend>{t(language, 'sugar')}</legend>
             {SUGAR_LEVELS.map((level) => (
@@ -100,6 +117,15 @@ export default function KioskSignature({
             ))}
           </fieldset>
           <fieldset className="kiosk-signature-group">
+            <legend>{t(language, 'temperature')}</legend>
+            {[false, true].map((isHot) => (
+              <label className="kiosk-signature-chip" key={String(isHot)}>
+                <input type="radio" name="signature-temperature" checked={hot === isHot} disabled={busy} onChange={() => setHot(isHot)} />
+                <span>{t(language, isHot ? 'hot' : 'cold')}</span>
+              </label>
+            ))}
+          </fieldset>
+          {!hot && <fieldset className="kiosk-signature-group">
             <legend>{t(language, 'ice')}</legend>
             {ICE_LEVELS.map(({ value, key }) => (
               <label className="kiosk-signature-chip" key={value}>
@@ -107,7 +133,7 @@ export default function KioskSignature({
                 <span>{t(language, key)}</span>
               </label>
             ))}
-          </fieldset>
+          </fieldset>}
           <fieldset className="kiosk-signature-group">
             <legend>{t(language, 'toppings')}</legend>
             {toppings.filter((topping) => Number.isInteger(topping.price_cents)).map((topping) => (

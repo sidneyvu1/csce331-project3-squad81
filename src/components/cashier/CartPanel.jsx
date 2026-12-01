@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useOrderSpeech } from '../accessibility/ReadAloud';
 import { cartAnnouncement } from '../accessibility/cartAnnouncement.mjs';
 import { translate as t } from '../kiosk/kioskText';
+import { EMPLOYEE_DISCOUNT_PERCENTS } from '../discounts';
 
 function formatIceLevel(language, level) {
   if (level === 'Regular') return t(language, 'regularIce');
   if (level === 'Less') return t(language, 'lessIce');
   if (level === 'No Ice') return t(language, 'noIce');
+  if (level === 'Hot') return t(language, 'hot');
   return level;
 }
 
@@ -16,6 +18,10 @@ export default function CartPanel({
   subtotalCents,
   taxCents,
   totalCents,
+  discountCents = 0,
+  discountPercent = 0,
+  onDiscountChange,
+  onChangePrice,
   onUpdateQuantity,
   onRemoveItem,
   submitting,
@@ -29,6 +35,26 @@ export default function CartPanel({
   const previousCart = useRef(cart);
   const heading = useRef(null);
   const [announcement, setAnnouncement] = useState('');
+  // Staff tools (only passed in on the cashier screen): change a drink price by hand.
+  const [editingId, setEditingId] = useState(null);
+  const [priceDraft, setPriceDraft] = useState('');
+  const [priceError, setPriceError] = useState('');
+
+  function startPriceEdit(item) {
+    setEditingId(item.id);
+    setPriceDraft(Number(item.unit_price).toFixed(2));
+    setPriceError('');
+  }
+
+  function applyPrice(item) {
+    const value = Number(priceDraft);
+    if (priceDraft.trim() === '' || !Number.isFinite(value) || value < 0 || value > 1000) {
+      setPriceError('Enter a price between $0.00 and $1000.00.');
+      return;
+    }
+    onChangePrice(item.id, Math.round(value * 100));
+    setEditingId(null);
+  }
   useEffect(() => {
     const message = cartAnnouncement(previousCart.current, cart, totalCents);
     previousCart.current = cart;
@@ -51,7 +77,7 @@ export default function CartPanel({
         `${formatCurrency(unitCents)} ${t(language, 'each')}`,
         `${t(language, 'size')}: ${t(language, `size${item.size ?? 'Medium'}`)}`,
         `${t(language, 'sugar')}: ${item.sugar_level}`,
-        `${t(language, 'ice')}: ${formatIceLevel(language, item.ice_level)}`
+        item.ice_level === 'Hot' ? t(language, 'hot') : `${t(language, 'ice')}: ${formatIceLevel(language, item.ice_level)}`
       ];
       if (item.toppings.length) {
         details.push(`${t(language, 'toppings')}: ${formatToppings(item)}`);
@@ -93,6 +119,9 @@ export default function CartPanel({
                   <div>
                     <h3>{item.name}</h3>
                     <p>{formatCurrency(Math.round(item.unit_price * 100))} {t(language, 'each')}</p>
+                    {item.original_unit_price !== undefined && (
+                      <p className="price-changed-note">Price changed (was {formatCurrency(Math.round(item.original_unit_price * 100))})</p>
+                    )}
                   </div>
                   <button
                     className="cart-item-remove"
@@ -114,7 +143,7 @@ export default function CartPanel({
                 <dl className="cart-item-details">
                   <div><dt>{t(language, 'size')}</dt><dd>{t(language, `size${item.size ?? 'Medium'}`)}</dd></div>
                   <div><dt>{t(language, 'sugar')}</dt><dd>{item.sugar_level}</dd></div>
-                  <div><dt>{t(language, 'ice')}</dt><dd>{formatIceLevel(language, item.ice_level)}</dd></div>
+                  <div><dt>{t(language, item.ice_level === 'Hot' ? 'temp' : 'ice')}</dt><dd className={item.ice_level === 'Hot' ? 'temp-hot' : undefined}>{formatIceLevel(language, item.ice_level)}</dd></div>
                   {item.toppings.length > 0 && (
                     <div><dt>{t(language, 'toppings')}</dt><dd>{formatToppings(item)}</dd></div>
                   )}
@@ -122,6 +151,46 @@ export default function CartPanel({
                     <div data-read-aloud-private><dt>{t(language, 'notes')}</dt><dd>{item.notes}</dd></div>
                   )}
                 </dl>
+                {onChangePrice && (editingId === item.id ? (
+                  <form className="price-editor" onSubmit={(event) => { event.preventDefault(); applyPrice(item); }}>
+                    <label htmlFor={`price-${item.id}`}>New price per drink ($)</label>
+                    <input
+                      id={`price-${item.id}`}
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      max="1000"
+                      step="0.01"
+                      value={priceDraft}
+                      onChange={(event) => { setPriceDraft(event.target.value); setPriceError(''); }}
+                      autoFocus
+                    />
+                    {priceError && <p className="menu-error" role="alert">{priceError}</p>}
+                    <div className="price-editor-actions">
+                      <button type="submit" className="manager-small-button">Apply</button>
+                      {item.original_unit_price !== undefined && (
+                        <button
+                          type="button"
+                          className="manager-small-button"
+                          onClick={() => { onChangePrice(item.id, null); setEditingId(null); }}
+                        >
+                          Reset to {formatCurrency(Math.round(item.original_unit_price * 100))}
+                        </button>
+                      )}
+                      <button type="button" className="manager-small-button" onClick={() => setEditingId(null)}>Cancel</button>
+                    </div>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    className="manager-small-button price-change-button"
+                    disabled={submitting}
+                    aria-label={`Change price of ${item.name}`}
+                    onClick={() => startPriceEdit(item)}
+                  >
+                    Change price
+                  </button>
+                ))}
                 <div className="cart-item-footer">
                   <div className="cart-quantity-control" aria-label={t(language, 'quantityOf', { name: item.name })}>
                     <button
@@ -150,8 +219,27 @@ export default function CartPanel({
         </ul>
       )}
 
+      {onDiscountChange && cart.length > 0 && (
+        <div className="employee-discount">
+          <label htmlFor="employee-discount">Employee discount</label>
+          <select
+            id="employee-discount"
+            value={discountPercent}
+            disabled={submitting}
+            onChange={(event) => onDiscountChange(Number(event.target.value))}
+          >
+            <option value={0}>None</option>
+            {EMPLOYEE_DISCOUNT_PERCENTS.map((percent) => (
+              <option key={percent} value={percent}>{percent}% off</option>
+            ))}
+          </select>
+        </div>
+      )}
       <dl className="cart-totals">
         <div><dt>{t(language, 'subtotal')}</dt><dd>{formatCurrency(subtotalCents)}</dd></div>
+        {discountCents > 0 && (
+          <div className="cart-discount"><dt>Employee discount ({discountPercent}%)</dt><dd>-{formatCurrency(discountCents)}</dd></div>
+        )}
         <div><dt>{t(language, 'tax')}</dt><dd>{formatCurrency(taxCents)}</dd></div>
         <div className="cart-total"><dt>{t(language, 'total')}</dt><dd>{formatCurrency(totalCents)}</dd></div>
       </dl>

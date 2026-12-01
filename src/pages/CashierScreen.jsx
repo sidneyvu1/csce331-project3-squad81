@@ -32,19 +32,36 @@ export default function CashierScreen() {
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
+  const [discountPercent, setDiscountPercent] = useState(0);
 
   const cartDrinkCount = cart.reduce((total, item) => total + item.quantity, 0);
   const subtotalCents = cart.reduce(
     (total, item) => total + Math.round(item.unit_price * 100) * item.quantity,
     0
   );
-  const taxCents = Math.round(subtotalCents * 0.0825);
-  const totalCents = subtotalCents + taxCents;
+  // Employee discount: a percentage off the order before tax. The server recalculates everything.
+  const employeeDiscountCents = Math.round(subtotalCents * discountPercent / 100);
+  const taxCents = Math.round((subtotalCents - employeeDiscountCents) * 0.0825);
+  const totalCents = subtotalCents - employeeDiscountCents + taxCents;
 
   function addToCart(item) {
     setCompletedOrder(null);
     setSubmitError('');
     setCart((current) => [...current, { ...item, id: nextCartItemId.current++ }]);
+  }
+
+  // Set a drink's price by hand (cents), or put it back to the menu price with null.
+  function changeItemPrice(itemId, cents) {
+    setCompletedOrder(null);
+    setSubmitError('');
+    setCart((current) => current.map((item) => {
+      if (item.id !== itemId) return item;
+      if (cents === null) {
+        const { original_unit_price: original, ...rest } = item;
+        return { ...rest, unit_price: original ?? item.unit_price };
+      }
+      return { ...item, original_unit_price: item.original_unit_price ?? item.unit_price, unit_price: cents / 100 };
+    }));
   }
 
   function updateCartQuantity(itemId, change) {
@@ -76,14 +93,15 @@ export default function CashierScreen() {
       sugar_level: item.sugar_level,
       ice_level: item.ice_level,
       toppings: item.toppings.map((topping) => topping.inventory_id),
-      notes: item.notes
+      notes: item.notes,
+      ...(item.original_unit_price !== undefined && { price_override_cents: Math.round(item.unit_price * 100) })
     }));
 
     try {
       const response = await staffFetch('/api/staff/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: orderItems })
+        body: JSON.stringify({ items: orderItems, ...(discountPercent > 0 && { employee_discount_percent: discountPercent }) })
       });
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
@@ -104,6 +122,7 @@ export default function CashierScreen() {
       }
 
       setCart([]);
+      setDiscountPercent(0);
       setCompletedOrder(data.order);
       try {
         setToppings(await fetchToppings());
@@ -225,6 +244,10 @@ export default function CashierScreen() {
             subtotalCents,
             taxCents,
             totalCents,
+            discountCents: employeeDiscountCents,
+            discountPercent,
+            onDiscountChange: setDiscountPercent,
+            onChangePrice: changeItemPrice,
             onUpdateQuantity: updateCartQuantity,
             onRemoveItem: removeCartItem,
             submitting: submittingOrder,

@@ -114,6 +114,7 @@ export default function CustomerKiosk() {
       name: signature.name,
       quantity: 1,
       unit_price: signature.unit_price_cents / 100,
+      size: signature.size,
       toppings: signature.toppings,
       sugar_level: signature.sugar_level,
       ice_level: signature.ice_level,

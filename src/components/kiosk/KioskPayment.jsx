@@ -112,6 +112,7 @@ export default function KioskPayment({ totalCents, submitting, error, onPay, onB
     'aria-describedby': errors[field] ? `${field}-error` : undefined,
     disabled: busy
   });
+  const requiredText = <span> ({t(language, 'required')})</span>;
   const fieldError = (field) => errors[field] && (
     <p id={`${field}-error`} className="menu-error" role="alert">{errors[field]}</p>
   );
@@ -154,12 +155,12 @@ export default function KioskPayment({ totalCents, submitting, error, onPay, onB
 
         {method === 'card' ? (
           <>
-            <label htmlFor="card-name">{t(language, 'nameOnCard')}</label>
+            <label htmlFor="card-name">{t(language, 'nameOnCard')}{requiredText}</label>
             <input id="card-name" type="text" autoComplete="cc-name" maxLength={60}
               value={card.name} onChange={(e) => updateCard('name', e.target.value)} {...fieldProps('name')} />
             {fieldError('name')}
 
-            <label htmlFor="card-number">{t(language, 'cardNumber')}</label>
+            <label htmlFor="card-number">{t(language, 'cardNumber')}{requiredText}</label>
             <input id="card-number" type="text" inputMode="numeric" autoComplete="cc-number"
               placeholder="1234 5678 9012 3456" maxLength={23}
               value={card.number} onChange={(e) => updateCard('number', formatCardNumber(e.target.value))} {...fieldProps('number')} />
@@ -167,14 +168,14 @@ export default function KioskPayment({ totalCents, submitting, error, onPay, onB
 
             <div className="kiosk-payment-row">
               <div>
-                <label htmlFor="card-expiry">{t(language, 'expires')}</label>
+                <label htmlFor="card-expiry">{t(language, 'expires')}{requiredText}</label>
                 <input id="card-expiry" type="text" inputMode="numeric" autoComplete="cc-exp"
                   placeholder="MM/YY" maxLength={5}
                   value={card.expiry} onChange={(e) => updateCard('expiry', formatExpiry(e.target.value))} {...fieldProps('expiry')} />
                 {fieldError('expiry')}
               </div>
               <div>
-                <label htmlFor="card-cvc">{t(language, 'securityCode')}</label>
+                <label htmlFor="card-cvc">{t(language, 'securityCode')}{requiredText}</label>
                 <input id="card-cvc" type="password" inputMode="numeric" autoComplete="cc-csc"
                   placeholder="CVC" maxLength={4}
                   value={card.cvc} onChange={(e) => updateCard('cvc', e.target.value.replace(/\D/g, ''))} {...fieldProps('cvc')} />

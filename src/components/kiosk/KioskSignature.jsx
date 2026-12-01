@@ -82,8 +82,8 @@ export default function KioskSignature({
         </div>
       ) : (
         <form className="kiosk-signature-form" onSubmit={submit}>
-          <label className="kiosk-signature-field">{t(language, 'signatureName')}
-            <input type="text" value={name} maxLength={30} required disabled={busy} onChange={(event) => setName(event.target.value)} placeholder={t(language, 'signatureNamePlaceholder')} />
+          <label className="kiosk-signature-field">{t(language, 'signatureName')} ({t(language, 'required')})
+            <input type="text" value={name} maxLength={30} required disabled={busy} aria-describedby={error ? 'signature-error' : undefined} onChange={(event) => setName(event.target.value)} placeholder={t(language, 'signatureNamePlaceholder')} />
           </label>
           <label className="kiosk-signature-field">{t(language, 'signatureBase')}
             <select value={menuItemId} disabled={busy} onChange={(event) => setMenuItemId(event.target.value)}>
@@ -118,7 +118,7 @@ export default function KioskSignature({
             ))}
           </fieldset>
           <p className="kiosk-signature-price">{t(language, 'signaturePrice', { price: money(previewCents) })}</p>
-          {error && <p className="menu-error" role="alert">{error}</p>}
+          {error && <p id="signature-error" className="menu-error" role="alert">{error}</p>}
           <div className="kiosk-checkout-actions">
             <button type="submit" className="submit-order-button" disabled={busy || !name.trim() || !menuItemId}>{busy ? t(language, 'signatureSaving') : t(language, 'signatureSave')}</button>
             {saved && <button type="button" className="kiosk-secondary-button" disabled={busy} onClick={() => setEditing(false)}>{t(language, 'signatureCancel')}</button>}

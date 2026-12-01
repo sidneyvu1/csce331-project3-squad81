@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { translate as t } from '../kiosk/kioskText';
 import DrinkIllustration from '../kiosk/DrinkIllustration';
+import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
 
 export default function DrinkCustomizationModal({
   item,
@@ -15,6 +16,7 @@ export default function DrinkCustomizationModal({
   const dialogRef = useRef(null);
   const closeCallback = useRef(onClose);
   closeCallback.current = onClose;
+  const [size, setSize] = useState(DEFAULT_SIZE);
   const [sugarLevel, setSugarLevel] = useState('100%');
   const [iceLevel, setIceLevel] = useState('Regular');
   const [selectedToppings, setSelectedToppings] = useState([]);
@@ -22,7 +24,7 @@ export default function DrinkCustomizationModal({
   const [quantity, setQuantity] = useState(1);
 
   const toppingTotalCents = selectedToppings.reduce((total, id) => total + (toppings.find((topping) => topping.inventory_id === id)?.price_cents ?? 0), 0);
-  const unitPriceCents = Math.round(Number(item.price) * 100) + toppingTotalCents;
+  const unitPriceCents = Math.round(Number(item.price) * 100) + sizePriceCents(size) + toppingTotalCents;
   const selectedToppingItems = selectedToppings
     .map((id) => toppings.find((topping) => topping.inventory_id === id))
     .filter(Boolean);
@@ -59,6 +61,7 @@ export default function DrinkCustomizationModal({
           price_cents: topping.price_cents
         };
       }),
+      size,
       sugar_level: sugarLevel,
       ice_level: iceLevel,
       notes: notes.trim()
@@ -96,6 +99,26 @@ export default function DrinkCustomizationModal({
           </div>
         )}
         <div className="drink-customization-options">
+          <fieldset className="ice-level-control">
+            <legend>{t(language, 'sizeLevel')}</legend>
+            <div className="ice-level-options">
+              {DRINK_SIZES.map(({ value, priceCents }) => (
+                <label
+                  className={`drink-adjustment-option${size === value ? ' is-selected' : ''}`}
+                  key={value}
+                >
+                  <input
+                    type="radio"
+                    name="drink-size"
+                    value={value}
+                    checked={size === value}
+                    onChange={() => setSize(value)}
+                  />
+                  <span>{t(language, `size${value}`)}{priceCents !== 0 && ` (${sizeDeltaLabel(priceCents)})`}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <fieldset className="drink-adjustment-control">
             <legend>{t(language, 'sugarLevel')}</legend>
             <div className="sugar-level-options">

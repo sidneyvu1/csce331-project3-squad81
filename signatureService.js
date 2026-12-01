@@ -1,4 +1,4 @@
-const { OrderRequestError, normalizePhone, SUGAR_LEVELS, ICE_LEVELS } = require('./orderService');
+const { OrderRequestError, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, DEFAULT_SIZE, hasColumn } = require('./orderService');
 const { toppingPriceCents } = require('./toppingPrices');
 
 // A member unlocks a signature drink after earning this many points over their lifetime.
@@ -17,9 +17,13 @@ async function lifetimePoints(pool, phone) {
     return Number(rows[0]?.earned ?? 0);
 }
 
+// signature_drinks.size comes from migrations/004_signature_drink_size.sql; until then every signature drink is Medium.
+const hasSignatureSize = (db) => hasColumn(db, 'signature_drinks', 'size');
+
 async function loadSignature(pool, phone) {
+    const sizeColumn = await hasSignatureSize(pool);
     const { rows } = await pool.query(
-        'SELECT s.name, s.base_menu_item_id, s.sugar_level, s.ice_level, s.topping_ids, m.name AS base_name, m.price '
+        `SELECT s.name, s.base_menu_item_id, s.sugar_level, s.ice_level, s.topping_ids, ${sizeColumn ? 's.size' : `'${DEFAULT_SIZE}'`} AS size, m.name AS base_name, m.price `
         + 'FROM signature_drinks s JOIN customers c ON c.customer_id = s.customer_id '
         + 'JOIN menu_items m ON m.menu_item_id = s.base_menu_item_id WHERE c.phone = $1;',
         [phone]
@@ -40,10 +44,11 @@ async function loadSignature(pool, phone) {
         name: row.name,
         menu_item_id: row.base_menu_item_id,
         base_name: row.base_name,
+        size: row.size ?? DEFAULT_SIZE,
         sugar_level: row.sugar_level,
         ice_level: row.ice_level,
         toppings,
-        unit_price_cents: Math.round(Number(row.price) * 100) + toppings.reduce((total, topping) => total + (topping.price_cents ?? 0), 0)
+        unit_price_cents: Math.round(Number(row.price) * 100) + SIZE_PRICE_CENTS[row.size ?? DEFAULT_SIZE] + toppings.reduce((total, topping) => total + (topping.price_cents ?? 0), 0)
     };
 }
 
@@ -54,9 +59,11 @@ async function getSignatureStatus(pool, rawPhone) {
     const unlocked = earned >= SIGNATURE_UNLOCK_POINTS;
     let signature = null;
     let available = true;
+    let sizeSupported = false;
     if (unlocked) {
         try {
             signature = await loadSignature(pool, phone);
+            sizeSupported = await hasSignatureSize(pool);
         } catch (error) {
             if (error.code !== UNDEFINED_TABLE) throw error;
             available = false;
@@ -66,6 +73,7 @@ async function getSignatureStatus(pool, rawPhone) {
         lifetime_points: earned,
         signature_unlock_points: SIGNATURE_UNLOCK_POINTS,
         signature_unlocked: unlocked && available,
+        signature_size_supported: sizeSupported,
         signature
     };
 }
@@ -80,12 +88,14 @@ function validateSignature(raw) {
     const sugar = raw?.sugar_level ?? '100%';
     const ice = raw?.ice_level ?? 'Regular';
     if (!SUGAR_LEVELS.has(sugar) || !ICE_LEVELS.has(ice)) throw new OrderRequestError('Choose valid sugar and ice levels.');
+    const size = raw?.size ?? DEFAULT_SIZE;
+    if (!Object.hasOwn(SIZE_PRICE_CENTS, size)) throw new OrderRequestError('Choose a valid size.');
     const toppings = raw?.toppings ?? [];
     if (!Array.isArray(toppings) || toppings.length > MAX_TOPPINGS
         || toppings.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(toppings).size !== toppings.length) {
         throw new OrderRequestError(`Choose up to ${MAX_TOPPINGS} different toppings.`);
     }
-    return { name, menuItemId, sugar, ice, toppings };
+    return { name, menuItemId, sugar, ice, size, toppings };
 }
 
 async function saveSignature(pool, rawPhone, rawDrink) {
@@ -105,13 +115,14 @@ async function saveSignature(pool, rawPhone, rawDrink) {
             && found.every((topping) => topping.category === 'Topping' && toppingPriceCents(topping.item_name) !== null);
         if (!valid) throw new OrderRequestError('One of the selected toppings is not available.');
     }
+    const sizeColumn = await hasSignatureSize(pool);
     const { rows } = await pool.query(
-        'INSERT INTO signature_drinks (customer_id, name, base_menu_item_id, sugar_level, ice_level, topping_ids) '
-        + 'SELECT customer_id, $2, $3, $4, $5, $6 FROM customers WHERE phone = $1 '
+        `INSERT INTO signature_drinks (customer_id, name, base_menu_item_id, sugar_level, ice_level, topping_ids${sizeColumn ? ', size' : ''}) `
+        + `SELECT customer_id, $2, $3, $4, $5, $6${sizeColumn ? ', $7' : ''} FROM customers WHERE phone = $1 `
         + 'ON CONFLICT (customer_id) DO UPDATE SET name = EXCLUDED.name, base_menu_item_id = EXCLUDED.base_menu_item_id, '
-        + 'sugar_level = EXCLUDED.sugar_level, ice_level = EXCLUDED.ice_level, topping_ids = EXCLUDED.topping_ids, '
+        + `sugar_level = EXCLUDED.sugar_level, ice_level = EXCLUDED.ice_level, topping_ids = EXCLUDED.topping_ids${sizeColumn ? ', size = EXCLUDED.size' : ''}, `
         + 'updated_at = CURRENT_TIMESTAMP RETURNING customer_id;',
-        [phone, drink.name, drink.menuItemId, drink.sugar, drink.ice, drink.toppings]
+        [phone, drink.name, drink.menuItemId, drink.sugar, drink.ice, drink.toppings, ...(sizeColumn ? [drink.size] : [])]
     );
     if (!rows.length) throw new OrderRequestError('No rewards account was found for that phone number.', 404);
     return loadSignature(pool, phone);

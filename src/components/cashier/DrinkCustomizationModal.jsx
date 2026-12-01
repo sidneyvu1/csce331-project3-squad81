@@ -18,7 +18,10 @@ export default function DrinkCustomizationModal({
   closeCallback.current = onClose;
   const [size, setSize] = useState(DEFAULT_SIZE);
   const [sugarLevel, setSugarLevel] = useState('100%');
-  const [iceLevel, setIceLevel] = useState('Regular');
+  const [coldIceLevel, setColdIceLevel] = useState('Regular');
+  const [hot, setHot] = useState(false);
+  // A hot drink is recorded as the ice level 'Hot' (served hot, no ice).
+  const iceLevel = hot ? 'Hot' : coldIceLevel;
   const [selectedToppings, setSelectedToppings] = useState([]);
   const [notes, setNotes] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -119,6 +122,26 @@ export default function DrinkCustomizationModal({
               ))}
             </div>
           </fieldset>
+          <fieldset className="ice-level-control">
+            <legend>{t(language, 'temperature')}</legend>
+            <div className="sugar-level-options temperature-options">
+              {[false, true].map((isHot) => (
+                <label
+                  className={`drink-adjustment-option${hot === isHot ? ' is-selected' : ''}`}
+                  key={String(isHot)}
+                >
+                  <input
+                    type="radio"
+                    name="drink-temperature"
+                    value={isHot ? 'Hot' : 'Cold'}
+                    checked={hot === isHot}
+                    onChange={() => setHot(isHot)}
+                  />
+                  <span>{t(language, isHot ? 'hot' : 'cold')}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <fieldset className="drink-adjustment-control">
             <legend>{t(language, 'sugarLevel')}</legend>
             <div className="sugar-level-options">
@@ -139,26 +162,26 @@ export default function DrinkCustomizationModal({
               ))}
             </div>
           </fieldset>
-          <fieldset className="ice-level-control">
+          {!hot && <fieldset className="ice-level-control">
             <legend>{t(language, 'iceLevel')}</legend>
             <div className="ice-level-options">
               {['Regular', 'Less', 'No Ice'].map((level) => (
                 <label
-                  className={`drink-adjustment-option${iceLevel === level ? ' is-selected' : ''}`}
+                  className={`drink-adjustment-option${coldIceLevel === level ? ' is-selected' : ''}`}
                   key={level}
                 >
                   <input
                     type="radio"
                     name="ice-level"
                     value={level}
-                    checked={iceLevel === level}
-                    onChange={() => setIceLevel(level)}
+                    checked={coldIceLevel === level}
+                    onChange={() => setColdIceLevel(level)}
                   />
                   <span>{level === 'Regular' ? t(language, 'regularIce') : level === 'Less' ? t(language, 'lessIce') : t(language, 'noIce')}</span>
                 </label>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
           <fieldset className="drink-adjustment-control topping-control">
             <legend>{t(language, 'toppings')}</legend>
             <p className="topping-message" style={{ marginBottom: 12 }}>{t(language, 'optionalToppings')}</p>

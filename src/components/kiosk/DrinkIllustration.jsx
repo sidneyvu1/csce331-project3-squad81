@@ -136,7 +136,15 @@ export default function DrinkIllustration({
           )}
         </>
       )}
-      <path d="M154 35l32 192" fill="none" stroke="#573d33" strokeWidth="12" strokeLinecap="round" />
+      {iceLevel === 'Hot' ? (
+        <g fill="none" stroke="#c97855" strokeWidth="9" strokeLinecap="round">
+          <path d="M128 100c-16-16 16-30 0-48" />
+          <path d="M184 92c-16-16 16-30 0-48" />
+          <path d="M240 100c-16-16 16-30 0-48" />
+        </g>
+      ) : (
+        <path d="M154 35l32 192" fill="none" stroke="#573d33" strokeWidth="12" strokeLinecap="round" />
+      )}
       <path d="M80 119h207" fill="none" stroke="#573d33" strokeWidth="9" strokeLinecap="round" />
       {toppingRows.map(({ topping, positions }) => (
         <g key={topping.inventory_id || topping.name}>

@@ -112,14 +112,19 @@ app.get('/api/reports/sales', ... requireRoles('manager'), async (req, res) => {
 const additionalReports = {
     'inventory-usage': {
         key: 'inventoryUsage',
-        sql: `
+        // Recipes scale with drink size (Small 0.75x, Large 1.25x); toppings do not. Orders placed before the
+        // size column existed carry their size at the start of the item notes instead.
+        sql: (sizeColumn) => `
             WITH ordered_items AS (
-                SELECT oi.menu_item_id, oi.quantity, oi.toppings
+                SELECT oi.menu_item_id, oi.quantity, oi.toppings,
+                    ${sizeColumn
+                        ? "CASE oi.size WHEN 'Small' THEN 0.75 WHEN 'Large' THEN 1.25 ELSE 1 END"
+                        : "CASE WHEN oi.notes LIKE 'Size: Small.%' THEN 0.75 WHEN oi.notes LIKE 'Size: Large.%' THEN 1.25 ELSE 1 END"} AS size_factor
                 FROM order_items oi
                 JOIN orders o ON o.order_id = oi.order_id
                 WHERE o.order_time >= $1::date AND o.order_time < $2::date + 1
             ), usage_entries AS (
-                SELECT recipe.inventory_id, oi.quantity::numeric * recipe.servings_used AS quantity_used
+                SELECT recipe.inventory_id, oi.quantity::numeric * oi.size_factor * recipe.servings_used AS quantity_used
                 FROM ordered_items oi
                 JOIN menu_item_ingredients recipe ON recipe.menu_item_id = oi.menu_item_id
                 UNION ALL
@@ -178,7 +183,8 @@ for (const [route, report] of Object.entries(additionalReports)) {
         }
 
         try {
-            const { rows } = await pool.query(report.sql, [begin, end]);
+            const sql = typeof report.sql === 'function' ? report.sql(await hasSizeColumn(pool)) : report.sql;
+            const { rows } = await pool.query(sql, [begin, end]);
             res.json({ [report.key]: report.single ? rows[0] : rows });
         } catch (error) {
             console.error(`Unable to load report: ${route}`, error);
@@ -448,7 +454,12 @@ async function handleOrder(req, res) {
         const rewards = req.staff ? null : { phone: req.body?.rewards_phone, redeem: req.body?.redeem_reward === true };
         // Kiosk orders must say how the customer is paying; staff orders keep the register defaults.
         const payment = req.staff ? null : { method: req.body?.payment_method };
-        const order = await submitOrder(pool, req.body?.items, req.staff?.employee_id ?? null, rewards, payment);
+        // Employee discounts and manual prices are staff tools; the public kiosk route cannot use them.
+        if (!req.staff && req.body?.employee_discount_percent) {
+            return res.status(403).json({ error: 'Only staff can apply an employee discount.' });
+        }
+        const staffOptions = req.staff ? { employeeDiscountPercent: req.body?.employee_discount_percent } : null;
+        const order = await submitOrder(pool, req.body?.items, req.staff?.employee_id ?? null, rewards, payment, staffOptions);
         return res.status(201).json({ order });
     } catch (error) {
         if (error instanceof OrderRequestError) {

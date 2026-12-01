@@ -32,7 +32,10 @@ export default function CashierOrderBoard({
   const [selectedItem, setSelectedItem] = useState(null);
   const [size, setSize] = useState(DEFAULT_SIZE);
   const [sugarLevel, setSugarLevel] = useState('100%');
-  const [iceLevel, setIceLevel] = useState('Regular');
+  const [coldIceLevel, setColdIceLevel] = useState('Regular');
+  const [hot, setHot] = useState(false);
+  // A hot drink is recorded as the ice level 'Hot' (served hot, no ice).
+  const iceLevel = hot ? 'Hot' : coldIceLevel;
   const [selectedToppingIds, setSelectedToppingIds] = useState([]);
   const [notes, setNotes] = useState('');
 
@@ -91,7 +94,8 @@ export default function CashierOrderBoard({
     setSelectedItem(null);
     setSize(DEFAULT_SIZE);
     setSugarLevel('100%');
-    setIceLevel('Regular');
+    setColdIceLevel('Regular');
+    setHot(false);
     setSelectedToppingIds([]);
     setNotes('');
   }
@@ -154,19 +158,33 @@ export default function CashierOrderBoard({
               ))}
             </fieldset>
             <fieldset className="pos-adjustment-group">
+              <legend>Temperature</legend>
+              {[false, true].map((isHot) => (
+                <label className={`pos-chip${hot === isHot ? ' is-selected' : ''}`} key={String(isHot)}>
+                  <input
+                    type="radio"
+                    name="pos-temperature"
+                    checked={hot === isHot}
+                    onChange={() => setHot(isHot)}
+                  />
+                  <span>{isHot ? 'Hot' : 'Cold'}</span>
+                </label>
+              ))}
+            </fieldset>
+            {!hot && <fieldset className="pos-adjustment-group">
               <legend>Ice</legend>
               {ICE_LEVELS.map(({ value, label }) => (
-                <label className={`pos-chip${iceLevel === value ? ' is-selected' : ''}`} key={value}>
+                <label className={`pos-chip${coldIceLevel === value ? ' is-selected' : ''}`} key={value}>
                   <input
                     type="radio"
                     name="pos-ice"
-                    checked={iceLevel === value}
-                    onChange={() => setIceLevel(value)}
+                    checked={coldIceLevel === value}
+                    onChange={() => setColdIceLevel(value)}
                   />
                   <span>{label}</span>
                 </label>
               ))}
-            </fieldset>
+            </fieldset>}
           </div>
         </section>
 
@@ -281,7 +299,7 @@ export default function CashierOrderBoard({
               />
               <div className="pos-preview-details">
                 <h2>{selectedItem.name}</h2>
-                <p>{size} · {sugarLevel} sugar · {ICE_LEVELS.find((level) => level.value === iceLevel).label.toLowerCase()}</p>
+                <p>{size} · {hot ? 'hot' : 'cold'} · {sugarLevel} sugar{!hot && ` · ${ICE_LEVELS.find((level) => level.value === coldIceLevel).label.toLowerCase()}`}</p>
                 {selectedToppingItems.length > 0 && (
                   <p>{selectedToppingItems.map((topping) => topping.name).join(', ')}</p>
                 )}

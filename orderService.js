@@ -1,20 +1,33 @@
 const SUGAR_LEVELS = new Set(['100%', '70%', '50%', '30%', '0%']);
-const ICE_LEVELS = new Set(['Regular', 'Less', 'No Ice']);
+// 'Hot' means the drink is served hot with no ice. It lives in the ice level so no schema change is needed.
+const ICE_LEVELS = new Set(['Regular', 'Less', 'No Ice', 'Hot']);
 // Drink sizes: price change in cents relative to the menu price (Medium).
 const SIZE_PRICE_CENTS = { Small: -50, Medium: 0, Large: 75 };
 const DEFAULT_SIZE = 'Medium';
+// Drink recipes use more or less of every ingredient by size. Toppings are one scoop per drink at every size.
+const SIZE_INGREDIENT_FACTOR = { Small: 0.75, Medium: 1, Large: 1.25 };
+// Staff-only tools on the cashier screen: employee discounts (percent off the order) and manual drink prices.
+const EMPLOYEE_DISCOUNT_PERCENTS = [10, 20, 30, 50, 100];
+const MAX_PRICE_OVERRIDE_CENTS = 100000;
 const TAX_RATE = 0.0825;
 // Rewards: 1 point per whole dollar spent before tax. 100 points make the cheapest drink free.
 const POINTS_PER_DOLLAR = 1;
 const REDEEM_POINTS = 100;
 const { toppingPriceCents } = require('./toppingPrices');
 
-function itemPriceCents(item, menuPrices, inventoryById) {
+// The price from the menu, size and toppings, before any manual change by staff.
+function listPriceCents(item, menuPrices, inventoryById) {
     return menuPrices.get(item.menuItemId) + SIZE_PRICE_CENTS[item.size ?? DEFAULT_SIZE] + item.toppings.reduce((total, id) => {
         const price = toppingPriceCents(inventoryById.get(id).item_name);
         if (price === null) throw new OrderRequestError('A selected topping is not currently available for purchase.');
         return total + price;
     }, 0);
+}
+
+// A manual price from staff replaces the whole price of one drink.
+function itemPriceCents(item, menuPrices, inventoryById) {
+    const listed = listPriceCents(item, menuPrices, inventoryById);
+    return item.priceOverrideCents ?? listed;
 }
 
 class OrderRequestError extends Error {
@@ -29,6 +42,14 @@ function normalizePhone(raw) {
     const normalized = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
     if (normalized.length !== 10) throw new OrderRequestError('Enter a 10-digit phone number, including the area code.');
     return normalized;
+}
+
+function validateEmployeeDiscount(percent) {
+    if (percent === undefined || percent === null || percent === 0) return 0;
+    if (!EMPLOYEE_DISCOUNT_PERCENTS.includes(percent)) {
+        throw new OrderRequestError('Choose a valid employee discount.');
+    }
+    return percent;
 }
 
 function validateRewardsRequest(rewards) {
@@ -61,7 +82,7 @@ function resolvePayment(payment, totalCents) {
         : { paymentType: 'Counter', isPaid: false };
 }
 
-function validateOrderItems(items) {
+function validateOrderItems(items, allowPriceOverride = false) {
     if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
         throw new OrderRequestError('An order must contain between 1 and 100 items.');
     }
@@ -92,9 +113,20 @@ function validateOrderItems(items) {
             throw new OrderRequestError('An item has invalid customizations.');
         }
 
+        let priceOverrideCents = null;
+        if (item.price_override_cents !== undefined && item.price_override_cents !== null) {
+            if (!allowPriceOverride) throw new OrderRequestError('Only staff can change a drink price.', 403);
+            if (!Number.isSafeInteger(item.price_override_cents) || item.price_override_cents < 0
+                || item.price_override_cents > MAX_PRICE_OVERRIDE_CENTS) {
+                throw new OrderRequestError('Enter a drink price between $0.00 and $1000.00.');
+            }
+            priceOverrideCents = item.price_override_cents;
+        }
+
         return {
             menuItemId: item.menu_item_id,
             quantity: item.quantity,
+            priceOverrideCents,
             sugarLevel: item.sugar_level || '100%',
             iceLevel: item.ice_level || 'Regular',
             size: item.size || DEFAULT_SIZE,
@@ -128,7 +160,7 @@ async function loadAndLockInventory(client, items) {
     for (const item of items) {
         menuQuantities.set(
             item.menuItemId,
-            (menuQuantities.get(item.menuItemId) || 0) + item.quantity
+            (menuQuantities.get(item.menuItemId) || 0) + item.quantity * SIZE_INGREDIENT_FACTOR[item.size ?? DEFAULT_SIZE]
         );
         for (const toppingId of item.toppings) {
             inventoryRequirements.set(
@@ -182,7 +214,8 @@ async function loadAndLockInventory(client, items) {
             throw new Error('A recipe has an invalid inventory quantity.');
         }
 
-        const quantityRequired = Math.ceil(exactRequired);
+        // Round off floating point noise (for example 2.0000000000000004) before rounding up to whole units.
+        const quantityRequired = Math.ceil(Number(exactRequired.toFixed(6)));
         const inventoryItem = inventoryById.get(inventoryId);
         if (inventoryItem.quantity_on_hand < quantityRequired) {
             throw new OrderRequestError(
@@ -205,7 +238,7 @@ async function deductInventory(client, inventoryRequirements) {
     }
 }
 
-function calculateOrderTotals(items, menuPrices, inventoryById, redeemReward = false) {
+function calculateOrderTotals(items, menuPrices, inventoryById, redeemReward = false, employeeDiscountPercent = 0) {
     const subtotalCents = items.reduce(
         (total, item) => total + itemPriceCents(item, menuPrices, inventoryById) * item.quantity,
         0
@@ -218,11 +251,14 @@ function calculateOrderTotals(items, menuPrices, inventoryById, redeemReward = f
     const discountCents = redeemReward
         ? Math.min(...items.map((item) => itemPriceCents(item, menuPrices, inventoryById)))
         : 0;
-    const taxableCents = subtotalCents - discountCents;
+    // An employee discount takes a percentage off what is left after any reward.
+    const employeeDiscountCents = Math.round((subtotalCents - discountCents) * employeeDiscountPercent / 100);
+    const taxableCents = subtotalCents - discountCents - employeeDiscountCents;
     const taxCents = Math.round(taxableCents * TAX_RATE);
     return {
         subtotalCents,
         discountCents,
+        employeeDiscountCents,
         taxCents,
         totalCents: taxableCents + taxCents,
         pointsEarned: Math.floor(taxableCents / 100) * POINTS_PER_DOLLAR,
@@ -264,9 +300,11 @@ async function getRewardsBalance(pool, rawPhone) {
 }
 
 async function insertOrder(client, totals, employeeId, customerId = null, payment = null) {
+    // The discount column comes from migrations/005_order_employee_discount.sql.
+    const discountColumn = await hasColumn(client, 'orders', 'employee_discount');
     // Without payment info (staff orders) the column defaults apply: Card, paid.
     const { rows } = await client.query(
-        "INSERT INTO orders (order_time, employee_id, total, number_of_drinks, tax, kitchen_status, customer_id, payment_type, is_paid) VALUES (CURRENT_TIMESTAMP, $4, $1, $2, $3, 'pending', $5, COALESCE($6, 'Card'), COALESCE($7, TRUE)) RETURNING order_id;",
+        `INSERT INTO orders (order_time, employee_id, total, number_of_drinks, tax, kitchen_status, customer_id, payment_type, is_paid${discountColumn ? ', employee_discount' : ''}) VALUES (CURRENT_TIMESTAMP, $4, $1, $2, $3, 'pending', $5, COALESCE($6, 'Card'), COALESCE($7, TRUE)${discountColumn ? ', $8' : ''}) RETURNING order_id;`,
         [
             (totals.totalCents / 100).toFixed(2),
             totals.numberOfDrinks,
@@ -274,23 +312,30 @@ async function insertOrder(client, totals, employeeId, customerId = null, paymen
             employeeId,
             customerId,
             payment?.paymentType ?? null,
-            payment?.isPaid ?? null
+            payment?.isPaid ?? null,
+            ...(discountColumn ? [(totals.employeeDiscountCents / 100).toFixed(2)] : [])
         ]
     );
     return rows[0].order_id;
 }
 
-// The size column comes from migrations/003_order_item_size.sql. A positive answer is cached for the
-// life of the process; a negative one is rechecked every 30 seconds so applying the migration needs no restart.
-let sizeColumnCache = { value: false, checkedAt: 0 };
-async function hasSizeColumn(db) {
-    if (sizeColumnCache.value || Date.now() - sizeColumnCache.checkedAt < 30_000) return sizeColumnCache.value;
+// Optional columns come from later migrations. A positive answer is cached for the life of the process;
+// a negative one is rechecked every 30 seconds so applying a migration needs no restart.
+const columnCache = new Map();
+async function hasColumn(db, table, column) {
+    const key = `${table}.${column}`;
+    const cached = columnCache.get(key);
+    if (cached && (cached.value || Date.now() - cached.checkedAt < 30_000)) return cached.value;
     const { rows } = await db.query(
-        "SELECT 1 FROM information_schema.columns WHERE table_name = 'order_items' AND column_name = 'size' LIMIT 1;"
+        'SELECT 1 FROM information_schema.columns WHERE table_name = $1 AND column_name = $2 LIMIT 1;',
+        [table, column]
     );
-    sizeColumnCache = { value: rows.length > 0, checkedAt: Date.now() };
-    return sizeColumnCache.value;
+    columnCache.set(key, { value: rows.length > 0, checkedAt: Date.now() });
+    return rows.length > 0;
 }
+
+// order_items.size comes from migrations/003_order_item_size.sql.
+const hasSizeColumn = (db) => hasColumn(db, 'order_items', 'size');
 
 async function insertOrderItems(client, orderId, items, menuPrices, inventoryById) {
     const sizeColumn = await hasSizeColumn(client);
@@ -301,7 +346,11 @@ async function insertOrderItems(client, orderId, items, menuPrices, inventoryByI
         });
 
         // Without the size column, keep the size visible to the kitchen by putting it in the notes.
-        const notes = sizeColumn || item.size === DEFAULT_SIZE ? item.notes : `Size: ${item.size}. ${item.notes}`.trim();
+        let notes = sizeColumn || item.size === DEFAULT_SIZE ? item.notes : `Size: ${item.size}. ${item.notes}`.trim();
+        if (item.priceOverrideCents !== null) {
+            const listed = listPriceCents(item, menuPrices, inventoryById);
+            notes = `${notes} [Price changed from $${(listed / 100).toFixed(2)} to $${(item.priceOverrideCents / 100).toFixed(2)}]`.trim();
+        }
         await client.query(
             `INSERT INTO order_items (order_id, menu_item_id, quantity, unit_price, toppings, sugar_level, ice_level, notes${sizeColumn ? ', size' : ''}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8${sizeColumn ? ', $9' : ''});`,
             [
@@ -319,8 +368,10 @@ async function insertOrderItems(client, orderId, items, menuPrices, inventoryByI
     }
 }
 
-async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null, rawPayment = null) {
-    const items = validateOrderItems(rawItems);
+// staffOptions is set only for orders from a signed-in staff member: { employeeDiscountPercent }.
+async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null, rawPayment = null, staffOptions = null) {
+    const items = validateOrderItems(rawItems, Boolean(staffOptions));
+    const employeeDiscountPercent = validateEmployeeDiscount(staffOptions?.employeeDiscountPercent);
     const rewards = validateRewardsRequest(rawRewards);
     const paymentRequest = validatePaymentRequest(rawPayment);
     const client = await pool.connect();
@@ -333,7 +384,7 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
         if (rewards?.redeem && customer.points < REDEEM_POINTS) {
             throw new OrderRequestError(`You need ${REDEEM_POINTS} points to redeem a free drink.`, 409);
         }
-        const totals = calculateOrderTotals(items, menuPrices, inventoryById, Boolean(rewards?.redeem));
+        const totals = calculateOrderTotals(items, menuPrices, inventoryById, Boolean(rewards?.redeem), employeeDiscountPercent);
         const payment = resolvePayment(paymentRequest, totals.totalCents);
         const orderId = await insertOrder(client, totals, employeeId, customer?.customer_id ?? null, payment);
         await insertOrderItems(client, orderId, items, menuPrices, inventoryById);
@@ -345,6 +396,7 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
             order_id: orderId,
             subtotal: (totals.subtotalCents / 100).toFixed(2),
             reward_discount: (totals.discountCents / 100).toFixed(2),
+            employee_discount: (totals.employeeDiscountCents / 100).toFixed(2),
             tax: (totals.taxCents / 100).toFixed(2),
             total: (totals.totalCents / 100).toFixed(2),
             number_of_drinks: totals.numberOfDrinks,
@@ -367,4 +419,4 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
     }
 }
 
-module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, hasSizeColumn };
+module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, SIZE_INGREDIENT_FACTOR, DEFAULT_SIZE, EMPLOYEE_DISCOUNT_PERCENTS, hasSizeColumn, hasColumn };

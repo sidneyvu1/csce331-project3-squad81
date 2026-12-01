@@ -45,8 +45,24 @@ test('add_to_cart is validated and priced server-side', async () => {
   assert.deepEqual(result.cartItems, [{
     menu_item_id: 1, name: 'Classic Milk Tea', quantity: 2, unit_price: 5.5,
     toppings: [{ inventory_id: 10, name: 'Tapioca Pearls', price_cents: 50 }],
-    sugar_level: '50%', ice_level: 'Regular', notes: ''
+    size: 'Medium', sugar_level: '50%', ice_level: 'Regular', notes: ''
   }]);
+});
+
+test('the assistant can order any size, and the price follows the size', async () => {
+  const { fetchImpl } = gemini(
+    call({ menu_item_id: 1, size: 'Large' }), call({ menu_item_id: 1, size: 'Small' }), call({ menu_item_id: 1, size: 'Huge' }), text('Done.')
+  );
+  const result = await ask(fetchImpl);
+  // Classic Milk Tea costs $5.00; the invalid size is rejected and not added.
+  assert.deepEqual(result.cartItems.map((item) => [item.size, item.unit_price]), [['Large', 5.75], ['Small', 4.5]]);
+});
+
+test('the assistant can order a hot drink', async () => {
+  const { fetchImpl } = gemini(call({ menu_item_id: 1, ice_level: 'Hot' }), text('Done.'));
+  const result = await ask(fetchImpl);
+  assert.equal(result.cartItems[0].ice_level, 'Hot');
+  assert.equal(result.cartItems[0].unit_price, 5);
 });
 
 test('rejects unknown drinks, out-of-stock toppings and bad quantities, and tells the model', async () => {

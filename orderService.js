@@ -1,5 +1,8 @@
 const SUGAR_LEVELS = new Set(['100%', '70%', '50%', '30%', '0%']);
 const ICE_LEVELS = new Set(['Regular', 'Less', 'No Ice']);
+// Drink sizes: price change in cents relative to the menu price (Medium).
+const SIZE_PRICE_CENTS = { Small: -50, Medium: 0, Large: 75 };
+const DEFAULT_SIZE = 'Medium';
 const TAX_RATE = 0.0825;
 // Rewards: 1 point per whole dollar spent before tax. 100 points make the cheapest drink free.
 const POINTS_PER_DOLLAR = 1;
@@ -7,7 +10,7 @@ const REDEEM_POINTS = 100;
 const { toppingPriceCents } = require('./toppingPrices');
 
 function itemPriceCents(item, menuPrices, inventoryById) {
-    return menuPrices.get(item.menuItemId) + item.toppings.reduce((total, id) => {
+    return menuPrices.get(item.menuItemId) + SIZE_PRICE_CENTS[item.size ?? DEFAULT_SIZE] + item.toppings.reduce((total, id) => {
         const price = toppingPriceCents(inventoryById.get(id).item_name);
         if (price === null) throw new OrderRequestError('A selected topping is not currently available for purchase.');
         return total + price;
@@ -78,6 +81,7 @@ function validateOrderItems(items) {
         if (
             (item.sugar_level !== undefined && !SUGAR_LEVELS.has(item.sugar_level)) ||
             (item.ice_level !== undefined && !ICE_LEVELS.has(item.ice_level)) ||
+            (item.size !== undefined && !Object.hasOwn(SIZE_PRICE_CENTS, item.size)) ||
             (item.notes !== undefined && typeof item.notes !== 'string') ||
             (item.toppings !== undefined && (
                 !Array.isArray(item.toppings) ||
@@ -93,6 +97,7 @@ function validateOrderItems(items) {
             quantity: item.quantity,
             sugarLevel: item.sugar_level || '100%',
             iceLevel: item.ice_level || 'Regular',
+            size: item.size || DEFAULT_SIZE,
             toppings: item.toppings || [],
             notes: item.notes || ''
         };
@@ -275,15 +280,30 @@ async function insertOrder(client, totals, employeeId, customerId = null, paymen
     return rows[0].order_id;
 }
 
+// The size column comes from migrations/003_order_item_size.sql. A positive answer is cached for the
+// life of the process; a negative one is rechecked every 30 seconds so applying the migration needs no restart.
+let sizeColumnCache = { value: false, checkedAt: 0 };
+async function hasSizeColumn(db) {
+    if (sizeColumnCache.value || Date.now() - sizeColumnCache.checkedAt < 30_000) return sizeColumnCache.value;
+    const { rows } = await db.query(
+        "SELECT 1 FROM information_schema.columns WHERE table_name = 'order_items' AND column_name = 'size' LIMIT 1;"
+    );
+    sizeColumnCache = { value: rows.length > 0, checkedAt: Date.now() };
+    return sizeColumnCache.value;
+}
+
 async function insertOrderItems(client, orderId, items, menuPrices, inventoryById) {
+    const sizeColumn = await hasSizeColumn(client);
     for (const item of items) {
         const toppingList = item.toppings.map((id) => {
             const topping = inventoryById.get(id);
             return { inventory_id: topping.inventory_id, name: topping.item_name, price_cents: toppingPriceCents(topping.item_name) };
         });
 
+        // Without the size column, keep the size visible to the kitchen by putting it in the notes.
+        const notes = sizeColumn || item.size === DEFAULT_SIZE ? item.notes : `Size: ${item.size}. ${item.notes}`.trim();
         await client.query(
-            'INSERT INTO order_items (order_id, menu_item_id, quantity, unit_price, toppings, sugar_level, ice_level, notes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);',
+            `INSERT INTO order_items (order_id, menu_item_id, quantity, unit_price, toppings, sugar_level, ice_level, notes${sizeColumn ? ', size' : ''}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8${sizeColumn ? ', $9' : ''});`,
             [
                 orderId,
                 item.menuItemId,
@@ -292,7 +312,8 @@ async function insertOrderItems(client, orderId, items, menuPrices, inventoryByI
                 JSON.stringify(toppingList),
                 item.sugarLevel,
                 item.iceLevel,
-                item.notes
+                notes,
+                ...(sizeColumn ? [item.size] : [])
             ]
         );
     }
@@ -346,4 +367,4 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
     }
 }
 
-module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS, normalizePhone, SUGAR_LEVELS, ICE_LEVELS };
+module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, hasSizeColumn };

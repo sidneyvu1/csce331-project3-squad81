@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import DrinkIllustration from '../kiosk/DrinkIllustration';
 import CartPanel from './CartPanel';
+import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
 
 const SUGAR_LEVELS = ['100%', '70%', '50%', '30%', '0%'];
 const ICE_LEVELS = [
@@ -29,6 +30,7 @@ export default function CashierOrderBoard({
   const [selectedCategory, setSelectedCategory] = useState('');
   const [search, setSearch] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
+  const [size, setSize] = useState(DEFAULT_SIZE);
   const [sugarLevel, setSugarLevel] = useState('100%');
   const [iceLevel, setIceLevel] = useState('Regular');
   const [selectedToppingIds, setSelectedToppingIds] = useState([]);
@@ -55,7 +57,7 @@ export default function CashierOrderBoard({
     .map((id) => toppings.find((topping) => topping.inventory_id === id))
     .filter(Boolean);
   const toppingTotalCents = selectedToppingItems.reduce((total, topping) => total + (topping.price_cents ?? 0), 0);
-  const unitPriceCents = selectedItem ? Math.round(Number(selectedItem.price) * 100) + toppingTotalCents : 0;
+  const unitPriceCents = selectedItem ? Math.round(Number(selectedItem.price) * 100) + sizePriceCents(size) + toppingTotalCents : 0;
 
   function selectItem(item) {
     setSelectedItem(item);
@@ -81,11 +83,13 @@ export default function CashierOrderBoard({
         name: topping.name,
         price_cents: topping.price_cents
       })),
+      size,
       sugar_level: sugarLevel,
       ice_level: iceLevel,
       notes: notes.trim()
     });
     setSelectedItem(null);
+    setSize(DEFAULT_SIZE);
     setSugarLevel('100%');
     setIceLevel('Regular');
     setSelectedToppingIds([]);
@@ -121,6 +125,20 @@ export default function CashierOrderBoard({
         <section className="pos-section" aria-labelledby="pos-adjustments-heading">
           <h2 id="pos-adjustments-heading">Adjustments</h2>
           <div className="pos-adjustments">
+            <fieldset className="pos-adjustment-group">
+              <legend>Size</legend>
+              {DRINK_SIZES.map(({ value, priceCents }) => (
+                <label className={`pos-chip${size === value ? ' is-selected' : ''}`} key={value}>
+                  <input
+                    type="radio"
+                    name="pos-size"
+                    checked={size === value}
+                    onChange={() => setSize(value)}
+                  />
+                  <span>{value}{priceCents !== 0 && ` ${sizeDeltaLabel(priceCents)}`}</span>
+                </label>
+              ))}
+            </fieldset>
             <fieldset className="pos-adjustment-group">
               <legend>Sugar</legend>
               {SUGAR_LEVELS.map((level) => (
@@ -263,7 +281,7 @@ export default function CashierOrderBoard({
               />
               <div className="pos-preview-details">
                 <h2>{selectedItem.name}</h2>
-                <p>{sugarLevel} sugar · {ICE_LEVELS.find((level) => level.value === iceLevel).label.toLowerCase()}</p>
+                <p>{size} · {sugarLevel} sugar · {ICE_LEVELS.find((level) => level.value === iceLevel).label.toLowerCase()}</p>
                 {selectedToppingItems.length > 0 && (
                   <p>{selectedToppingItems.map((topping) => topping.name).join(', ')}</p>
                 )}

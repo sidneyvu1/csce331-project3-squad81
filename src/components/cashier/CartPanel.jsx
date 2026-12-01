@@ -49,6 +49,7 @@ export default function CartPanel({
       const details = [
         `${item.quantity} × ${item.name}`,
         `${formatCurrency(unitCents)} ${t(language, 'each')}`,
+        `${t(language, 'size')}: ${t(language, `size${item.size ?? 'Medium'}`)}`,
         `${t(language, 'sugar')}: ${item.sugar_level}`,
         `${t(language, 'ice')}: ${formatIceLevel(language, item.ice_level)}`
       ];
@@ -111,6 +112,7 @@ export default function CartPanel({
                   </button>
                 </div>
                 <dl className="cart-item-details">
+                  <div><dt>{t(language, 'size')}</dt><dd>{t(language, `size${item.size ?? 'Medium'}`)}</dd></div>
                   <div><dt>{t(language, 'sugar')}</dt><dd>{item.sugar_level}</dd></div>
                   <div><dt>{t(language, 'ice')}</dt><dd>{formatIceLevel(language, item.ice_level)}</dd></div>
                   {item.toppings.length > 0 && (

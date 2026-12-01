@@ -72,6 +72,7 @@ export default function CashierScreen() {
     const orderItems = cart.map((item) => ({
       menu_item_id: item.menu_item_id,
       quantity: item.quantity,
+      size: item.size,
       sugar_level: item.sugar_level,
       ice_level: item.ice_level,
       toppings: item.toppings.map((topping) => topping.inventory_id),

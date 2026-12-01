@@ -39,14 +39,14 @@ function InventoryRow({ item, onUpdate }) {
       <td>
         {editing ? (
           <form onSubmit={save} className="inventory-edit">
-            <label className="inventory-quantity-label">New quantity for {item.item_name}
-              <input type="number" min="0" max="2147483647" step="1" required value={quantity} disabled={saving} onChange={(event) => setQuantity(event.target.value)} autoFocus />
+            <label className="inventory-quantity-label">New quantity for {item.item_name} (required)
+              <input type="number" min="0" max="2147483647" step="1" required aria-describedby={error ? `inventory-error-${item.inventory_id}` : undefined} value={quantity} disabled={saving} onChange={(event) => setQuantity(event.target.value)} autoFocus />
             </label>
             <div className="inventory-edit-actions">
               <button className="manager-small-button" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
               <button className="manager-small-button" type="button" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
             </div>
-            {error && <p className="menu-error" role="alert">{error}</p>}
+            {error && <p id={`inventory-error-${item.inventory_id}`} className="menu-error" role="alert">{error}</p>}
           </form>
         ) : <button type="button" className="manager-small-button" aria-label={`Update ${item.item_name}`} onClick={() => { setQuantity(String(item.quantity_on_hand)); setError(''); setEditing(true); }}>Update</button>}
       </td>

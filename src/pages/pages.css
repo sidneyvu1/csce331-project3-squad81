@@ -1149,6 +1149,9 @@
   }
   
   .menu-item-modal-close {
+    flex: 0 0 44px;
+    min-width: 44px;
+    min-height: 44px;
     border: 0;
     background: transparent;
     color: var(--color-muted);
@@ -2166,3 +2169,10 @@ dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
   .inventory-table td:last-child .manager-small-button + .manager-small-button { margin-left: 6px; }
   .menu-add-row, .inventory-table tbody tr.menu-add-row:nth-child(even) { background: var(--color-surface-hover); }
   .menu-add-row td { vertical-align: middle; }
+  /* Accessibility: reflow and keyboard access */
+  @media (max-width: 560px) {
+    .button-grid { grid-template-columns: minmax(0, 1fr); }
+    .hub-button { padding: 24px; text-align: center; }
+    .hub-container h1 { font-size: 32px; }
+  }
+  .inventory-table-scroll:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

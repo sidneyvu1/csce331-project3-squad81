@@ -59,10 +59,10 @@ export default function AssistantChat({ disabled, onAddItems, language = 'en' })
     </button>}
 
     {open && <section className="assistant-panel" role="dialog" aria-label={t(language, 'assistant')}>
-      <header className="assistant-header">
+      <div className="assistant-header">
         <h2>{t(language, 'assistant')}</h2>
         <button type="button" className="assistant-close" onClick={() => setOpen(false)} aria-label={t(language, 'closeAssistant')}>×</button>
-      </header>
+      </div>
       <div ref={messagesRef} className="assistant-messages" role="log" aria-live="polite">
         <p className="assistant-bubble assistant-bubble-bot">{t(language, 'assistantGreeting')}</p>
         {messages.map((message, index) => <div key={index} className={`assistant-bubble ${message.role === 'user' ? 'assistant-bubble-user' : 'assistant-bubble-bot'}`}>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 
 
-function MenuRow({ menu_item, onUpdate }) {
+function MenuRow({ menu_item, onUpdate, onDelete }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -17,6 +17,18 @@ function MenuRow({ menu_item, onUpdate }) {
       ...fields,
       [name]: name === 'price' ? Number(value) : value
     }));
+  }
+
+  async function remove() {
+    if (!window.confirm(`Delete ${menu_item.name} from the menu?`)) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onDelete(menu_item.menu_item_id);
+    } catch (failure) {
+      setError(failure.message);
+      setSaving(false);
+    }
   }
 
   async function save(event) {
@@ -42,8 +54,8 @@ function MenuRow({ menu_item, onUpdate }) {
           <td><input name="category" aria-label="Category" value={fields.category} onChange={handleChange} /></td>
           <td><input name="price" aria-label="Price" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
           <td>
-            <button className="manager-small-button"  disabled={saving} onClick={save}>Save</button>
-            <button className="manager-small-button" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
+            <button type="button" className="manager-small-button" disabled={saving} onClick={save}>Save</button>
+            <button type="button" className="manager-small-button" disabled={saving} onClick={() => { setFields({ name: menu_item.name, category: menu_item.category, price: menu_item.price }); setError(''); setEditing(false); }}>Cancel</button>
             {error && <span className="menu-error" role="alert">{error}</span>}
           </td>
         </>
@@ -51,10 +63,11 @@ function MenuRow({ menu_item, onUpdate }) {
         <>
           <td>{menu_item.name}</td>
           <td>{menu_item.category}</td>
-          <td>{menu_item.price}</td>
+          <td>${Number(menu_item.price).toFixed(2)}</td>
           <td>
-            <button className="manager-small-button" onClick={() => setEditing(true)}>Edit</button>
-            <button className="manager-small-button" onClick={() => onDelete(menu_item.menu_item_id)}>Delete</button>
+            <button type="button" className="manager-small-button" aria-label={`Edit ${menu_item.name}`} onClick={() => setEditing(true)}>Edit</button>
+            <button type="button" className="manager-small-button" aria-label={`Delete ${menu_item.name}`} disabled={saving} onClick={remove}>Delete</button>
+            {error && <span className="menu-error" role="alert">{error}</span>}
           </td>
         </>
       )}
@@ -95,13 +108,13 @@ function AddMenuRow({ onAdd }) {
   }
 
   return (
-    <tr>
-      <td></td>
-      <td><input name="name" aria-label="New item name" value={fields.name} onChange={handleChange} /></td>
-      <td><input name="category" aria-label="New item category" value={fields.category} onChange={handleChange}/></td>
-      <td><input name="price" aria-label="New item price" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
+    <tr className="menu-add-row">
+      <td><span className="sr-only">New item</span></td>
+      <td><input name="name" aria-label="New item name" placeholder="New drink name" value={fields.name} onChange={handleChange} /></td>
+      <td><input name="category" aria-label="New item category" placeholder="Category" value={fields.category} onChange={handleChange}/></td>
+      <td><input name="price" aria-label="New item price" placeholder="0.00" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
       <td>
-        <button className="manager-small-button" disabled={saving} onClick={save}>Add</button>
+        <button type="button" className="manager-small-button" disabled={saving} onClick={save}>Add</button>
         {error && <span className="menu-error" role="alert">{error}</span>}
       </td>
     </tr>
@@ -110,7 +123,7 @@ function AddMenuRow({ onAdd }) {
 
 export default function ManageMenu({ menuItems, onAdd, onUpdate, onDelete }) {
   return (
-    <div className="inventory-table-scroll">
+    <div className="inventory-table-scroll" role="region" aria-label="Menu table" tabIndex={0}>
       <table className="inventory-table">
         <caption className="inventory-table-caption">Menu</caption>
         <thead>

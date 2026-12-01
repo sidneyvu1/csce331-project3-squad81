@@ -5,6 +5,7 @@ const dotenv = require('dotenv').config();
 const { submitOrder, getRewardsBalance, OrderRequestError } = require('./orderService');
 const { createStaffAuth } = require('./staffAuth');
 const { toppingPriceCents } = require('./toppingPrices');
+const { getSignatureStatus, saveSignature, deleteSignature } = require('./signatureService');
 const { runAssistant, createRateLimiter, AssistantRequestError } = require('./assistantService');
 
 // Create express app
@@ -209,7 +210,7 @@ app.post('/api/menu/add', ...requireRoles('manager'), async (req, res) => {
     }
     try {
         const { rows } = await pool.query(
-            'INSERT INTO menu_items (name, category, price) VALUES ($1, $2, $3) RETURNING menu_item_id;',
+            'INSERT INTO menu_items (name, category, price) VALUES ($1, $2, $3) RETURNING menu_item_id, name, category, price;',
             [item_name, menu_category, price]
         );
         res.json({ item: rows[0] });
@@ -235,6 +236,9 @@ app.delete('/api/menu/:id/delete', ...requireRoles('manager'), async (req, res) 
         }
         res.json({ item: rows[0] });
     } catch (error) {
+        if (error.code === '23503') {
+            return res.status(409).json({ error: 'This item appears in past orders, so it cannot be deleted.' });
+        }
         console.error('Unable to delete menu item:', error);
         res.status(500).json({ error: 'Unable to delete menu item.' });
     }
@@ -402,11 +406,39 @@ app.post('/api/rewards/lookup', async (req, res) => {
         return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
     }
     try {
-        res.json(await getRewardsBalance(pool, req.body?.phone));
+        const balance = await getRewardsBalance(pool, req.body?.phone);
+        res.json({ ...balance, ...await getSignatureStatus(pool, req.body?.phone) });
     } catch (error) {
         if (error instanceof OrderRequestError) return res.status(error.statusCode).json({ error: error.message });
         console.error('Unable to load rewards:', error);
         res.status(500).json({ error: 'Unable to load rewards.' });
+    }
+});
+
+app.post('/api/rewards/signature', async (req, res) => {
+    if (!allowRewardsLookup(req.ip)) {
+        return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
+    }
+    try {
+        res.json({ signature: await saveSignature(pool, req.body?.phone, req.body?.drink) });
+    } catch (error) {
+        if (error instanceof OrderRequestError) return res.status(error.statusCode).json({ error: error.message });
+        console.error('Unable to save signature drink:', error);
+        res.status(500).json({ error: 'Unable to save your signature drink.' });
+    }
+});
+
+app.delete('/api/rewards/signature', async (req, res) => {
+    if (!allowRewardsLookup(req.ip)) {
+        return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
+    }
+    try {
+        await deleteSignature(pool, req.body?.phone);
+        res.json({ signature: null });
+    } catch (error) {
+        if (error instanceof OrderRequestError) return res.status(error.statusCode).json({ error: error.message });
+        console.error('Unable to remove signature drink:', error);
+        res.status(500).json({ error: 'Unable to remove your signature drink.' });
     }
 });
 

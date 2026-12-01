@@ -102,7 +102,7 @@ function TopSellersSummary({ rows }) {
 
 function ReportTable({ caption, headers, rows }) {
   return (
-    <div className="inventory-table-scroll">
+    <div className="inventory-table-scroll" role="region" aria-label={caption} tabIndex={0}>
       <table className="inventory-table">
         <caption>{caption}</caption>
         <thead><tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
@@ -169,6 +169,25 @@ function InventoryUsage({ rows, filenameRange }) {
   );
 }
 
+function ReportKpis({ sales, drinks, rewards }) {
+  const total = sales.reduce((sum, row) => sum + row.sales, 0);
+  const orders = sales.reduce((sum, row) => sum + row.orders, 0);
+  const best = drinks.length ? [...drinks].sort((a, b) => b.sold - a.sold)[0] : null;
+  const earned = rewards.status === 'fulfilled' ? number.format(Number(rewards.value.points_earned)) : '—';
+  const tiles = [
+    ['Total sales', currency.format(total)],
+    ['Orders', orders.toLocaleString()],
+    ['Average order', orders ? currency.format(total / orders) : '—'],
+    ['Top seller', best ? best.name : '—'],
+    ['Reward points earned', earned]
+  ];
+  return (
+    <div className="manager-metrics reports-kpis" role="group" aria-label="Report highlights">
+      {tiles.map(([label, value]) => <article className="manager-metric" key={label}><strong>{value}</strong><span>{label}</span></article>)}
+    </div>
+  );
+}
+
 function ReportError({ result }) {
   return <p className="menu-error" role="alert">{result.reason?.message || 'Unable to load this report.'}</p>;
 }
@@ -182,6 +201,14 @@ export default function Reports({ staffFetch }) {
   });
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  function applyPreset(days) {
+    const to = new Date();
+    const from = new Date();
+    from.setDate(from.getDate() - (days - 1));
+    setBegin(dateValue(from));
+    setEnd(dateValue(to));
+  }
 
   async function loadReports(event) {
     event.preventDefault();
@@ -220,14 +247,20 @@ export default function Reports({ staffFetch }) {
   }
 
   return (
-    <section className="manager-reports" aria-labelledby="reports-title">
-      <h2 id="reports-title">Reports</h2>
+    <section className="manager-reports cashier-menu manager-panel" aria-labelledby="reports-title">
+      <div className="cashier-menu-heading"><h2 id="reports-title">Reports</h2><p>Sales, best sellers, rewards and inventory usage for any date range.</p></div>
       <form onSubmit={loadReports} className="reports-date-form">
         <label>Start date<input type="date" value={begin} max={end || undefined} required disabled={loading} onChange={(event) => setBegin(event.target.value)} /></label>
         <label>End date<input type="date" value={end} min={begin || undefined} required disabled={loading} onChange={(event) => setEnd(event.target.value)} /></label>
-        <button className="manager-small-button" type="submit" disabled={loading}>Load reports</button>
+        <div className="reports-presets" role="group" aria-label="Quick date ranges">
+          <button className="manager-small-button" type="button" disabled={loading} onClick={() => applyPreset(1)}>Today</button>
+          <button className="manager-small-button" type="button" disabled={loading} onClick={() => applyPreset(7)}>Last 7 days</button>
+          <button className="manager-small-button" type="button" disabled={loading} onClick={() => applyPreset(30)}>Last 30 days</button>
+        </div>
+        <button className="manager-small-button reports-load" type="submit" disabled={loading}>Load reports</button>
       </form>
       <p className="reports-status" role="status" aria-atomic="true">{status}</p>
+      {report && <ReportKpis sales={sales} drinks={drinks} rewards={report.sections.rewards} />}
       {report && (
         <div className="reports-results">
           <section aria-labelledby="reports-sales">

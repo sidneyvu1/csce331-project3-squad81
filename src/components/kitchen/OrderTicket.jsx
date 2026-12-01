@@ -13,16 +13,21 @@ function formatElapsed(totalSeconds) {
 }
 
 export default function OrderTicket({ order, busy, onUpdateStatus, onMarkPaid }) {
-  // age_seconds comes from the server clock; tick forward locally between polls.
-  const [receivedAt] = useState(() => Date.now());
+  // age_seconds comes from the server clock and is refreshed on every poll.
+  // Tick forward locally between polls, restarting from each fresh value so time is not counted twice.
+  const [baseline, setBaseline] = useState(() => ({ age: order.age_seconds, at: Date.now() }));
   const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    setBaseline({ age: order.age_seconds, at: Date.now() });
+  }, [order.age_seconds]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const elapsedSeconds = Math.max(0, order.age_seconds + Math.floor((now - receivedAt) / 1000));
+  const elapsedSeconds = Math.max(0, baseline.age + Math.floor((now - baseline.at) / 1000));
   const isLate = order.status !== 'ready' && elapsedSeconds >= 600;
   const action = NEXT_ACTION[order.status];
 
@@ -31,8 +36,8 @@ export default function OrderTicket({ order, busy, onUpdateStatus, onMarkPaid })
       <div className="cart-item-heading">
         <div>
           <h3>Order #{order.order_id}</h3>
-          <p className={isLate ? 'menu-error' : undefined}>
-            Waiting {formatElapsed(elapsedSeconds)}
+          <p className={`ticket-wait${isLate ? ' is-late' : ''}`}>
+            Waiting {formatElapsed(elapsedSeconds)}{isLate ? ' · Late' : ''}
           </p>
         </div>
         <span className={`payment-badge ${order.is_paid ? 'is-paid' : 'is-unpaid'}`}>

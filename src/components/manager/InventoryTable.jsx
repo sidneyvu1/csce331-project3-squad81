@@ -56,7 +56,7 @@ function InventoryRow({ item, onUpdate }) {
 
 export default function InventoryTable({ items, onUpdate }) {
   return (
-    <div className="inventory-table-scroll">
+    <div className="inventory-table-scroll" role="region" aria-label="Inventory table" tabIndex={0}>
       <table className="inventory-table">
         <caption className="inventory-table-caption">Stock quantities and reorder levels</caption>
         <thead><tr><th scope="col">Item</th><th scope="col">Current Quantity</th><th scope="col">Reorder Level</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>

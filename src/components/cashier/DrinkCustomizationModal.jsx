@@ -74,7 +74,7 @@ export default function DrinkCustomizationModal({
         aria-modal="true"
         aria-labelledby="menu-item-modal-title"
       >
-        <header className="menu-item-modal-header">
+        <div className="menu-item-modal-header">
           <h2 id="menu-item-modal-title">{item.name}</h2>
           <button
             className="menu-item-modal-close"
@@ -84,7 +84,7 @@ export default function DrinkCustomizationModal({
           >
             ×
           </button>
-        </header>
+        </div>
         {customerFacing && (
           <div className="drink-customization-preview">
             <DrinkIllustration

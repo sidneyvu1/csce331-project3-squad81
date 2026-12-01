@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import DrinkIllustration from '../kiosk/DrinkIllustration';
 import CartPanel from './CartPanel';
 import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
@@ -13,6 +13,13 @@ const POPULAR_COUNT = 5;
 
 function formatPrice(cents) {
   return `$${(cents / 100).toFixed(2)}`;
+}
+
+function posColumns() {
+  if (typeof window === 'undefined') return undefined;
+  if (window.matchMedia('(max-width: 1000px)').matches) return undefined;
+  if (window.matchMedia('(max-width: 1250px)').matches) return '140px 210px minmax(0, 1fr) minmax(280px, 340px)';
+  return '170px 250px minmax(0, 1fr) minmax(300px, 380px)';
 }
 
 export default function CashierOrderBoard({
@@ -38,6 +45,13 @@ export default function CashierOrderBoard({
   const iceLevel = hot ? 'Hot' : coldIceLevel;
   const [selectedToppingIds, setSelectedToppingIds] = useState([]);
   const [notes, setNotes] = useState('');
+  const [columns, setColumns] = useState(posColumns);
+
+  useEffect(() => {
+    const update = () => setColumns(posColumns());
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
 
   const categories = useMemo(
     () => [...new Set(menuItems.map((item) => item.category))],
@@ -213,8 +227,9 @@ export default function CashierOrderBoard({
   }
 
   return (
-    <div className="pos-board">
-      <aside className="pos-sidebar" aria-label="Types and add-ons">
+    <div className="pos-board" style={columns ? { gridTemplateColumns: columns } : undefined}>
+      <div role="group" aria-label="Types and add-ons" style={{ display: 'contents' }}>
+      <aside className="pos-sidebar" aria-label="Types">
         <section className="pos-section">
           <h2>Types</h2>
           <nav className="pos-types" aria-label="Drink types">
@@ -235,9 +250,24 @@ export default function CashierOrderBoard({
             ))}
           </nav>
         </section>
+      </aside>
 
+      <aside className="pos-sidebar" aria-label="Add-ons" style={{ borderTop: '4px solid var(--color-accent)' }}>
         <section className="pos-section pos-addons">
-          <h2>Add-ons</h2>
+          <h2 style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            Add-ons
+            {selectedToppingItems.length > 0 && (
+              <span
+                aria-live="polite"
+                style={{ padding: '2px 10px', borderRadius: 999, background: 'var(--color-primary)', color: '#fff', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}
+              >
+                {selectedToppingItems.length} added
+              </span>
+            )}
+          </h2>
+          <p className="topping-message" style={{ margin: '0 0 10px' }}>
+            {selectedItem ? 'Tap to add or remove toppings.' : 'Pick a drink, then tap toppings.'}
+          </p>
           {toppingsLoading ? (
             <p className="topping-message" role="status">Loading toppings...</p>
           ) : toppingsError ? (
@@ -275,6 +305,7 @@ export default function CashierOrderBoard({
           )}
         </section>
       </aside>
+      </div>
 
       <div className="pos-center">{renderCenter()}</div>
 

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { translate as t } from './kioskText';
 import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
 
-const SUGAR_LEVELS = ['100%', '70%', '50%', '30%', '0%'];
+const SUGAR_LEVELS = ['120%', '100%', '70%', '50%', '30%', '0%'];
 const ICE_LEVELS = [
   { value: 'Regular', key: 'regularIce' },
   { value: 'Less', key: 'lessIce' },
@@ -107,12 +107,12 @@ export default function KioskSignature({
               ))}
             </fieldset>
           )}
-          <fieldset className="kiosk-signature-group">
+          <fieldset className="kiosk-signature-group kiosk-signature-sugar-group">
             <legend>{t(language, 'sugar')}</legend>
             {SUGAR_LEVELS.map((level) => (
               <label className="kiosk-signature-chip" key={level}>
                 <input type="radio" name="signature-sugar" checked={sugar === level} disabled={busy} onChange={() => setSugar(level)} />
-                <span>{level}</span>
+                <span>{level === '120%' ? t(language, 'extraSugar') : level}</span>
               </label>
             ))}
           </fieldset>

@@ -969,6 +969,19 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 10px;
   }
+
+  .sugar-level-options.sugar-choice-row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .sugar-choice-row .drink-adjustment-option {
+    min-width: 0;
+    padding: 6px 2px;
+    font-size: clamp(10px, 2.2vw, 14px);
+    white-space: nowrap;
+  }
   
   .ice-level-options {
     display: grid;
@@ -998,7 +1011,7 @@
   
   .drink-adjustment-option:focus-within {
     outline: 2px solid var(--color-muted);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
   
   .topping-options {
@@ -1619,6 +1632,14 @@
     border: 0;
   }
 
+  .pos-sugar-group {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .pos-sugar-group .pos-chip { flex: 0 0 auto; white-space: nowrap; }
+
   .pos-adjustment-group legend {
     float: left;
     margin-right: 8px;
@@ -2057,6 +2078,9 @@ dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
   .kiosk-signature-field { display: grid; gap: 6px; font-weight: 700; color: var(--color-muted); }
   .kiosk-signature-field :is(input, select) { box-sizing: border-box; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-ink); font: inherit; }
   .kiosk-signature-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--color-border); border-radius: 12px; }
+  .kiosk-signature-sugar-group { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: visible; }
+  .kiosk-signature-sugar-group legend { grid-column: 1 / -1; }
+  .kiosk-signature-sugar-group .kiosk-signature-chip { justify-content: center; min-width: 0; padding: 8px 4px; font-size: clamp(11px, 2.5vw, 14px); white-space: nowrap; }
   .kiosk-signature-group legend { padding: 0 6px; font-weight: 700; color: var(--color-muted); }
   .kiosk-signature-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-ink); cursor: pointer; }
   .kiosk-signature-chip:has(input:checked) { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }

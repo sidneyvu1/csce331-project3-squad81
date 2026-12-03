@@ -56,6 +56,7 @@ const text = {
     submittedSuccess: 'Order #{order} submitted successfully. Total: ${total}.',
     close: 'Close',
     sugarLevel: 'Sugar Level',
+    extraSugar: 'Extra',
     sizeLevel: 'Size',
     size: 'Size',
     sizeSmall: 'Small',

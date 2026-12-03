@@ -144,8 +144,8 @@ export default function DrinkCustomizationModal({
           </fieldset>
           <fieldset className="drink-adjustment-control">
             <legend>{t(language, 'sugarLevel')}</legend>
-            <div className="sugar-level-options">
-              {['100%', '70%', '50%', '30%', '0%'].map((level) => (
+            <div className="sugar-level-options sugar-choice-row">
+              {['120%', '100%', '70%', '50%', '30%', '0%'].map((level) => (
                 <label
                   className={`drink-adjustment-option${sugarLevel === level ? ' is-selected' : ''}`}
                   key={level}
@@ -157,7 +157,7 @@ export default function DrinkCustomizationModal({
                     checked={sugarLevel === level}
                     onChange={() => setSugarLevel(level)}
                   />
-                  <span>{level}</span>
+                  <span>{level === '120%' ? t(language, 'extraSugar') : level}</span>
                 </label>
               ))}
             </div>

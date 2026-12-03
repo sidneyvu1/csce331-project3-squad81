@@ -2,7 +2,7 @@ const { toppingPriceCents } = require('./toppingPrices');
 const { SIZE_PRICE_CENTS, DEFAULT_SIZE } = require('./orderService');
 const SIZES = Object.keys(SIZE_PRICE_CENTS);
 
-const SUGAR_LEVELS = ['100%', '70%', '50%', '30%', '0%'];
+const SUGAR_LEVELS = ['120%', '100%', '70%', '50%', '30%', '0%'];
 const ICE_LEVELS = ['Regular', 'Less', 'No Ice', 'Hot'];
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 500;

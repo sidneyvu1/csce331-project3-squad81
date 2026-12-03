@@ -49,6 +49,12 @@ test('add_to_cart is validated and priced server-side', async () => {
   }]);
 });
 
+test('the assistant accepts extra sugar', async () => {
+  const { fetchImpl } = gemini(call({ menu_item_id: 1, sugar_level: '120%' }), text('Added!'));
+  const result = await ask(fetchImpl);
+  assert.equal(result.cartItems[0].sugar_level, '120%');
+});
+
 test('the assistant can order any size, and the price follows the size', async () => {
   const { fetchImpl } = gemini(
     call({ menu_item_id: 1, size: 'Large' }), call({ menu_item_id: 1, size: 'Small' }), call({ menu_item_id: 1, size: 'Huge' }), text('Done.')

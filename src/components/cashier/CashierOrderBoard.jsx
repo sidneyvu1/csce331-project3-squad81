@@ -3,7 +3,7 @@ import DrinkIllustration from '../kiosk/DrinkIllustration';
 import CartPanel from './CartPanel';
 import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
 
-const SUGAR_LEVELS = ['100%', '70%', '50%', '30%', '0%'];
+const SUGAR_LEVELS = ['120%', '100%', '70%', '50%', '30%', '0%'];
 const ICE_LEVELS = [
   { value: 'Regular', label: 'Regular ice' },
   { value: 'Less', label: 'Less ice' },
@@ -157,7 +157,7 @@ export default function CashierOrderBoard({
                 </label>
               ))}
             </fieldset>
-            <fieldset className="pos-adjustment-group">
+            <fieldset className="pos-adjustment-group pos-sugar-group">
               <legend>Sugar</legend>
               {SUGAR_LEVELS.map((level) => (
                 <label className={`pos-chip${sugarLevel === level ? ' is-selected' : ''}`} key={level}>
@@ -167,7 +167,7 @@ export default function CashierOrderBoard({
                     checked={sugarLevel === level}
                     onChange={() => setSugarLevel(level)}
                   />
-                  <span>{level}</span>
+                  <span>{level === '120%' ? 'Extra' : level}</span>
                 </label>
               ))}
             </fieldset>

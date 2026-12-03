@@ -48,6 +48,12 @@ test('the public kiosk route cannot change prices', async () => {
   );
 });
 
+test('cashier and kiosk orders accept and persist extra sugar', async () => {
+  const db = database();
+  await submitOrder(db.pool, [{ menu_item_id: 1, quantity: 1, sugar_level: '120%' }]);
+  assert.equal(db.find('INSERT INTO order_items')[0].values[5], '120%');
+});
+
 test('an employee discount takes a percentage off before tax', async () => {
   // 2 x $5.00 = $10.00; 20% off = $2.00; tax 8.25% of $8.00 = $0.66; total $8.66.
   const order = await submitOrder(database().pool, [{ menu_item_id: 1, quantity: 2 }], 4, null, null, staff(20));

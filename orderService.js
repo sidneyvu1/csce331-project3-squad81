@@ -1,4 +1,4 @@
-const SUGAR_LEVELS = new Set(['100%', '70%', '50%', '30%', '0%']);
+const SUGAR_LEVELS = new Set(['120%', '100%', '70%', '50%', '30%', '0%']);
 // 'Hot' means the drink is served hot with no ice. It lives in the ice level so no schema change is needed.
 const ICE_LEVELS = new Set(['Regular', 'Less', 'No Ice', 'Hot']);
 // Drink sizes: price change in cents relative to the menu price (Medium).

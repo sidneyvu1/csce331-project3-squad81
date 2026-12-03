@@ -1633,9 +1633,8 @@
   }
 
   .pos-sugar-group {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     max-width: 100%;
-    overflow-x: auto;
   }
 
   .pos-sugar-group .pos-chip { flex: 0 0 auto; white-space: nowrap; }

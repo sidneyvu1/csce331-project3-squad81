@@ -1633,11 +1633,19 @@
   }
 
   .pos-sugar-group {
-    flex-wrap: wrap;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
     max-width: 100%;
   }
 
-  .pos-sugar-group .pos-chip { flex: 0 0 auto; white-space: nowrap; }
+  .pos-sugar-group .pos-chip {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-right: 8px;
+    padding-left: 8px;
+    text-align: center;
+    white-space: nowrap;
+  }
 
   .pos-adjustment-group legend {
     float: left;
@@ -2210,6 +2218,242 @@ dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
   /* Cashier staff tools: manual prices and employee discounts */
   .price-change-button { align-self: flex-start; margin: 4px 0 8px; }
   .price-changed-note { margin: 2px 0 0; color: #8a5a00; font-size: calc((13px) * var(--content-text-scale, 1)); font-weight: 700; }
+
+  /* Large text uses document flow instead of fixed-height, clipped panels. */
+  body[data-text-size="large"] .page-header {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  body[data-text-size="large"] .page-header h1,
+  body[data-text-size="large"] .menu-category {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-text-size="large"] .customer-page {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  body[data-text-size="large"] .customer-page-content {
+    min-height: auto;
+    overflow: visible;
+  }
+
+  body[data-text-size="large"] .cashier-workspace,
+  body[data-text-size="large"] .customer-workspace {
+    flex: none;
+    min-height: auto;
+  }
+
+  body[data-text-size="large"] .pos-sidebar,
+  body[data-text-size="large"] .pos-center,
+  body[data-text-size="large"] .pos-right {
+    overflow: visible;
+  }
+
+  body[data-text-size="large"] .pos-sidebar {
+    max-height: min(45vh, 360px);
+    overflow-y: auto;
+  }
+
+  body[data-text-size="large"] .pos-popular-row {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+
+  body[data-text-size="large"] .pos-popular-item {
+    flex: 0 0 min(180px, 70vw);
+  }
+
+  body[data-text-size="large"] .pos-popular-item span {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
+
+  body[data-text-size="large"] .pos-drinks {
+    flex: none;
+    min-height: auto;
+  }
+
+  body[data-text-size="large"] .pos-drinks-grid {
+    max-height: none;
+    overflow: visible;
+    grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
+  }
+
+  body[data-text-size="large"] .cashier-menu,
+  body[data-text-size="large"] .cashier-menu-layout {
+    min-height: auto;
+    overflow: visible;
+  }
+
+  body[data-text-size="large"] .menu-item-grid {
+    overflow: visible;
+  }
+
+  body[data-text-size="large"] .customer-page .menu-categories {
+    max-height: min(50vh, 480px);
+    overflow-y: auto;
+  }
+
+  body[data-text-size="large"] .customer-page .cashier-menu {
+    max-height: min(75vh, 720px);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body[data-text-size="large"] .customer-page .cashier-menu-layout {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body[data-text-size="large"] .customer-page .menu-item-grid {
+    max-height: min(55vh, 520px);
+    overflow-y: auto;
+  }
+
+  @media (max-width: 700px) {
+    body[data-text-size="large"] .customer-page .menu-categories {
+      max-height: none;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+  }
+
+  body[data-text-size="large"] .customer-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body[data-text-size="large"] .read-aloud-kiosk {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  body[data-text-size="large"] .read-aloud-kiosk > :not(.read-aloud-controls) {
+    flex: none;
+    min-height: auto;
+  }
+
+  body[data-text-size="large"] .read-aloud-kiosk .customer-page {
+    flex: none;
+  }
+
+  body[data-text-size="large"] .kiosk-welcome-panel {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, .85fr);
+  }
+
+  @media (max-width: 700px) {
+    body[data-text-size="large"] .kiosk-welcome-panel {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  body[data-text-size="large"] .manager-nav {
+    flex-wrap: wrap;
+    width: 100%;
+    overflow-x: visible;
+  }
+
+  body[data-text-size="large"] .manager-nav .menu-category {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+
+  body[data-text-size="large"] .manager-metrics,
+  body[data-text-size="large"] .manager-metrics-wide,
+  body[data-text-size="large"] .reports-kpis {
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  }
+
+  body[data-text-size="large"] .manager-metric {
+    min-width: 0;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-text-size="large"] .kiosk-redeem {
+    overflow: visible;
+  }
+
+  body[data-text-size="large"] .manager-attention-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body[data-text-size="large"] .manager-attention-list li > * {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  body[data-text-size="large"] .inventory-status,
+  body[data-text-size="large"] .inventory-table td:last-child {
+    white-space: normal;
+  }
+
+  @media (min-width: 1001px) {
+    body[data-text-size="large"] .cashier-page {
+      height: 100vh;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    body[data-text-size="large"] .cashier-page-content {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    body[data-text-size="large"] .pos-board {
+      grid-template-columns: minmax(190px, 220px) minmax(0, 1fr) minmax(300px, 380px) !important;
+    }
+
+    body[data-text-size="large"] .pos-board > [role="group"][aria-label="Types and add-ons"] {
+      display: flex !important;
+      flex-direction: column;
+      align-self: stretch;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+      gap: 16px;
+    }
+
+    body[data-text-size="large"] .pos-board > [role="group"] > .pos-sidebar {
+      flex: 1 1 0;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+    }
+
+    body[data-text-size="large"] .pos-center,
+    body[data-text-size="large"] .pos-right {
+      min-height: 0;
+      overflow-y: auto;
+    }
+  }
+
+  @media (max-width: 1000px) {
+    body[data-text-size="large"] .cashier-page {
+      height: 100vh;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    body[data-text-size="large"] .cashier-page-content {
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    body[data-text-size="large"] .pos-board {
+      flex: none;
+      min-height: auto;
+    }
+  }
   .price-editor { display: grid; gap: 8px; margin: 6px 0 10px; padding: 12px; border: 1px dashed var(--color-accent); border-radius: 10px; background: var(--color-surface-soft); }
   .price-editor label { font-size: calc((13px) * var(--content-text-scale, 1)); font-weight: 700; color: var(--color-muted); }
   .price-editor input { box-sizing: border-box; width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface); color: var(--color-ink); font: inherit; }

@@ -1,17 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { translate as t, translateCategory } from '../kiosk/kioskText';
 import DrinkIllustration from '../kiosk/DrinkIllustration';
+import { CAFFEINATED_CATEGORY, getMenuCategories, isCoffeeDrink } from './menuCategories';
 
 export default function MenuBrowser({ menuItems, loading, error, disabled, onSelectItem, language = 'en' }) {
   const [selectedCategory, setSelectedCategory] = useState('');
-  const categories = useMemo(
-    () => [...new Set(menuItems.map((item) => item.category))],
-    [menuItems]
-  );
+  const coffeeItems = useMemo(() => menuItems.filter(isCoffeeDrink), [menuItems]);
+  const categories = useMemo(() => getMenuCategories(menuItems), [menuItems]);
   const activeCategory = categories.includes(selectedCategory)
     ? selectedCategory
     : categories[0] || '';
-  const visibleItems = menuItems.filter((item) => item.category === activeCategory);
+  const visibleItems = activeCategory === CAFFEINATED_CATEGORY
+    ? coffeeItems
+    : menuItems.filter((item) => item.category === activeCategory);
 
   if (loading) {
     return (

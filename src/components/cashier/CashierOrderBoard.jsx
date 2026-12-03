@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import DrinkIllustration from '../kiosk/DrinkIllustration';
 import CartPanel from './CartPanel';
+import { CAFFEINATED_CATEGORY, getMenuCategories, isCoffeeDrink } from './menuCategories';
 import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
 
 const SUGAR_LEVELS = ['120%', '100%', '70%', '50%', '30%', '0%'];
@@ -53,15 +54,15 @@ export default function CashierOrderBoard({
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  const categories = useMemo(
-    () => [...new Set(menuItems.map((item) => item.category))],
-    [menuItems]
-  );
+  const coffeeItems = useMemo(() => menuItems.filter(isCoffeeDrink), [menuItems]);
+  const categories = useMemo(() => getMenuCategories(menuItems), [menuItems]);
   const activeCategory = categories.includes(selectedCategory) ? selectedCategory : categories[0] || '';
   const query = search.trim().toLowerCase();
   const visibleItems = query
     ? menuItems.filter((item) => item.name.toLowerCase().includes(query))
-    : menuItems.filter((item) => item.category === activeCategory);
+    : activeCategory === CAFFEINATED_CATEGORY
+      ? coffeeItems
+      : menuItems.filter((item) => item.category === activeCategory);
 
   const popularItems = useMemo(() => {
     const byId = new Map(menuItems.map((item) => [item.menu_item_id, item]));
@@ -307,9 +308,7 @@ export default function CashierOrderBoard({
       </aside>
       </div>
 
-      <div className="pos-center">{renderCenter()}</div>
-
-      <div className="pos-right">
+      <div className="pos-center">
         <input
           className="pos-search"
           type="search"
@@ -318,7 +317,10 @@ export default function CashierOrderBoard({
           placeholder="Search drinks"
           aria-label="Search drinks"
         />
+        {renderCenter()}
+      </div>
 
+      <div className="pos-right">
         <section className="pos-preview" aria-label="Selected drink" aria-live="polite">
           {selectedItem ? (
             <>

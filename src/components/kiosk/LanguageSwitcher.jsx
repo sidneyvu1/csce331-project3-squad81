@@ -89,12 +89,12 @@ export default function LanguageSwitcher() {
         ref={triggerRef}
         className="global-language-trigger"
         type="button"
-        aria-label={`${t(language, 'changeLanguage')}: ${selectedLanguage.name}`}
         aria-expanded={open}
         title={t(language, 'changeLanguage')}
         onClick={() => setOpen((current) => !current)}
       >
         <span aria-hidden="true">{selectedLanguage.flag}</span>
+        <span>{selectedLanguage.name}</span>
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="m3.5 6 4.5 4 4.5-4" />
         </svg>

@@ -56,7 +56,6 @@ export default function TextSizeControls() {
         ref={triggerRef}
         className="text-size-trigger"
         type="button"
-        aria-label={`Font size, ${selectedSize}`}
         aria-expanded={open}
         aria-controls={open ? 'text-size-options' : undefined}
         onClick={() => setOpen((current) => !current)}

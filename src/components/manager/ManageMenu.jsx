@@ -138,7 +138,7 @@ export default function ManageMenu({ menuItems, onAdd, onUpdate, onDelete }) {
             <th scope="col">Actions</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody translate="no">
           <AddMenuRow onAdd={onAdd} />
           {menuItems.map((menu_item) => (
             <MenuRow

@@ -8,14 +8,14 @@ function MenuRow({ menu_item, onUpdate, onDelete }) {
   const [fields, setFields] = useState({
     name: menu_item.name,
     category: menu_item.category,
-    price: menu_item.price
+    price: String(menu_item.price)
   });
 
   function handleChange(event) {
     const { name, value } = event.target;
     setFields(fields => ({
       ...fields,
-      [name]: name === 'price' ? Number(value) : value
+      [name]: value
     }));
   }
 
@@ -37,7 +37,10 @@ function MenuRow({ menu_item, onUpdate, onDelete }) {
     setSaving(true);
     setError('');
     try {
-      await onUpdate(menu_item.menu_item_id, fields);
+      await onUpdate(menu_item.menu_item_id, {
+        ...fields,
+        price: Number(fields.price)
+      });
       setEditing(false);
     } catch (failure) {
       setError(failure.message);
@@ -55,7 +58,7 @@ function MenuRow({ menu_item, onUpdate, onDelete }) {
           <td><input name="price" aria-label="Price" type="number" step="0.01" value={fields.price} onChange={handleChange} /></td>
           <td>
             <button type="button" className="manager-small-button" disabled={saving} onClick={save}>Save</button>
-            <button type="button" className="manager-small-button" disabled={saving} onClick={() => { setFields({ name: menu_item.name, category: menu_item.category, price: menu_item.price }); setError(''); setEditing(false); }}>Cancel</button>
+            <button type="button" className="manager-small-button" disabled={saving} onClick={() => { setFields({ name: menu_item.name, category: menu_item.category, price: String(menu_item.price) }); setError(''); setEditing(false); }}>Cancel</button>
             {error && <span className="menu-error" role="alert">{error}</span>}
           </td>
         </>

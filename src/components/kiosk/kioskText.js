@@ -67,6 +67,8 @@ const text = {
     lessIce: 'Less',
     noIce: 'No Ice',
     temperature: 'Temperature',
+    blendedNote: 'Blended drinks are always served cold with regular ice.',
+    yourOrder: 'Your order',
     temp: 'Temp',
     cold: 'Cold',
     hot: 'Hot',

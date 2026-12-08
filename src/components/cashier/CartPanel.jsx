@@ -75,9 +75,11 @@ export default function CartPanel({
       const details = [
         `${item.quantity} × ${item.name}`,
         `${formatCurrency(unitCents)} ${t(language, 'each')}`,
-        `${t(language, 'size')}: ${t(language, `size${item.size ?? 'Medium'}`)}`,
-        `${t(language, 'sugar')}: ${item.sugar_level}`,
-        item.ice_level === 'Hot' ? t(language, 'hot') : `${t(language, 'ice')}: ${formatIceLevel(language, item.ice_level)}`
+        ...(item.plain ? [] : [
+          `${t(language, 'size')}: ${t(language, `size${item.size ?? 'Medium'}`)}`,
+          `${t(language, 'sugar')}: ${item.sugar_level}`,
+          item.ice_level === 'Hot' ? t(language, 'hot') : `${t(language, 'ice')}: ${formatIceLevel(language, item.ice_level)}`
+        ])
       ];
       if (item.toppings.length) {
         details.push(`${t(language, 'toppings')}: ${formatToppings(item)}`);
@@ -98,7 +100,9 @@ export default function CartPanel({
     <aside className="cashier-cart" aria-label={t(language, 'currentOrder')} aria-busy={submitting}>
       <header className="cashier-cart-header">
         <h2 ref={heading} tabIndex={-1}>{t(language, 'currentOrder')}</h2>
-        <span>{drinkCount} {t(language, drinkCount === 1 ? 'drink' : 'drinks')}</span>
+        {/* Keyed on the count so a new element replaces the old one: Google Translate wraps text in <font>
+            tags that React can no longer update, which left this stuck at an old number. */}
+        <span key={drinkCount}>{`${drinkCount} ${t(language, drinkCount === 1 ? 'drink' : 'drinks')}`}</span>
       </header>
 
       {speakOrder && cart.length > 0 && (
@@ -141,9 +145,13 @@ export default function CartPanel({
                   </button>
                 </div>
                 <dl className="cart-item-details">
-                  <div><dt>{t(language, 'size')}</dt><dd>{t(language, `size${item.size ?? 'Medium'}`)}</dd></div>
-                  <div><dt>{t(language, 'sugar')}</dt><dd>{item.sugar_level}</dd></div>
-                  <div><dt>{t(language, item.ice_level === 'Hot' ? 'temp' : 'ice')}</dt><dd className={item.ice_level === 'Hot' ? 'temp-hot' : undefined}>{formatIceLevel(language, item.ice_level)}</dd></div>
+                  {!item.plain && (
+                    <>
+                      <div><dt>{t(language, 'size')}</dt><dd>{t(language, `size${item.size ?? 'Medium'}`)}</dd></div>
+                      <div><dt>{t(language, 'sugar')}</dt><dd>{item.sugar_level}</dd></div>
+                      <div><dt>{t(language, item.ice_level === 'Hot' ? 'temp' : 'ice')}</dt><dd className={item.ice_level === 'Hot' ? 'temp-hot' : undefined}>{formatIceLevel(language, item.ice_level)}</dd></div>
+                    </>
+                  )}
                   {item.toppings.length > 0 && (
                     <div><dt>{t(language, 'toppings')}</dt><dd>{formatToppings(item)}</dd></div>
                   )}

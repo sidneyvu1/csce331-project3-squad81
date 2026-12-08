@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { translate as t } from './kioskText';
+import { isBlendedDrink } from '../plainDrinks';
 import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
 
 const SUGAR_LEVELS = ['120%', '100%', '70%', '50%', '30%', '0%'];
@@ -29,6 +30,8 @@ export default function KioskSignature({
   useEffect(() => { heading.current?.focus(); }, []);
 
   const base = menuItems.find((item) => item.menu_item_id === Number(menuItemId));
+  // Blended drinks are always cold with regular ice.
+  const blended = Boolean(base && isBlendedDrink(base));
   const chosenToppings = toppingIds.map((id) => toppings.find((topping) => topping.inventory_id === id)).filter(Boolean);
   const previewCents = base
     ? Math.round(Number(base.price) * 100) + sizePriceCents(size) + chosenToppings.reduce((total, topping) => total + (topping.price_cents ?? 0), 0)
@@ -45,7 +48,7 @@ export default function KioskSignature({
       menu_item_id: Number(menuItemId),
       size,
       sugar_level: sugar,
-      ice_level: hot ? 'Hot' : ice,
+      ice_level: blended ? 'Regular' : hot ? 'Hot' : ice,
       toppings: toppingIds
     });
     if (ok) setEditing(false);
@@ -120,16 +123,17 @@ export default function KioskSignature({
             <legend>{t(language, 'temperature')}</legend>
             {[false, true].map((isHot) => (
               <label className="kiosk-signature-chip" key={String(isHot)}>
-                <input type="radio" name="signature-temperature" checked={hot === isHot} disabled={busy} onChange={() => setHot(isHot)} />
+                <input type="radio" name="signature-temperature" checked={blended ? !isHot : hot === isHot} disabled={busy || (blended && isHot)} onChange={() => setHot(isHot)} />
                 <span>{t(language, isHot ? 'hot' : 'cold')}</span>
               </label>
             ))}
           </fieldset>
-          {!hot && <fieldset className="kiosk-signature-group">
+          {blended && <p className="blended-note" role="note">{t(language, 'blendedNote')}</p>}
+          {(blended || !hot) && <fieldset className="kiosk-signature-group">
             <legend>{t(language, 'ice')}</legend>
             {ICE_LEVELS.map(({ value, key }) => (
               <label className="kiosk-signature-chip" key={value}>
-                <input type="radio" name="signature-ice" checked={ice === value} disabled={busy} onChange={() => setIce(value)} />
+                <input type="radio" name="signature-ice" checked={blended ? value === 'Regular' : ice === value} disabled={busy || (blended && value !== 'Regular')} onChange={() => setIce(value)} />
                 <span>{t(language, key)}</span>
               </label>
             ))}

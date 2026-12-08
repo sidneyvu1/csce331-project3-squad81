@@ -3,6 +3,7 @@ import React, { useId } from 'react';
 function getDrinkPalette(name) {
   const normalizedName = name.toLowerCase();
 
+  if (normalizedName === 'water' || normalizedName.endsWith(' water')) return { color: '#cfe8f5' };
   if (normalizedName.includes('strawberry') && normalizedName.includes('matcha')) {
     return { top: '#789b59', bottom: '#df7374' };
   }
@@ -29,6 +30,9 @@ function getDrinkPalette(name) {
 function ToppingIllustration({ topping, x, y }) {
   const name = topping.name.toLowerCase();
 
+  if (name.includes('cheese foam')) {
+    return <ellipse cx={x} cy={y} rx="20" ry="9" fill="#fff3d6" stroke="#e2c58f" strokeWidth="2" />;
+  }
   if (name.includes('coffee jelly')) {
     return (
       <rect x={x - 16} y={y - 11} width="32" height="22" rx="4" fill="#51352d" />
@@ -76,6 +80,27 @@ function ToppingIllustration({ topping, x, y }) {
   return <circle cx={x} cy={y} r="13" fill="#573d33" />;
 }
 
+// A bubble waffle rolled into a paper cone, for waffle items on the food menu.
+function WaffleIllustration({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 360 400" aria-hidden="true" focusable="false">
+      <ellipse cx="184" cy="359" rx="122" ry="17" fill="#d9cdb8" opacity=".58" />
+      <path d="M74 200c-6-64 70-104 132-100 62 4 116 40 106 104-4 26-26 40-48 42H122c-26-2-46-20-48-46Z" fill="#e9a94a" stroke="#573d33" strokeWidth="7" strokeLinejoin="round" />
+      <circle cx="118" cy="196" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="158" cy="172" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="202" cy="164" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="246" cy="172" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="284" cy="196" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="138" cy="224" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="180" cy="206" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="224" cy="206" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="264" cy="224" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <path d="M100 240h168l-44 104a22 22 0 0 1-20 13h-40a22 22 0 0 1-20-13L100 240Z" fill="#fffaf0" stroke="#573d33" strokeWidth="7" strokeLinejoin="round" />
+      <path d="M118 270h132M134 304h100" fill="none" stroke="#c97855" strokeWidth="7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function DrinkIllustration({
   name,
   className,
@@ -83,6 +108,7 @@ export default function DrinkIllustration({
   toppings = []
 }) {
   const gradientId = `drink-gradient-${useId().replace(/:/g, '')}`;
+  if (/waffle/i.test(name)) return <WaffleIllustration className={className} />;
   const palette = getDrinkPalette(name);
   const liquidFill = palette.top
     ? `url(#${gradientId})`

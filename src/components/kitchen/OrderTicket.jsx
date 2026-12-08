@@ -57,11 +57,15 @@ export default function OrderTicket({ order, busy, onUpdateStatus, onMarkPaid })
       {order.items.map((item, index) => (
         <dl className="cart-item-details" key={index}>
           <div><dt>{item.quantity}×</dt><dd><strong>{item.name}</strong></dd></div>
-          {item.size && <div><dt>Size</dt><dd>{item.size}</dd></div>}
-          <div><dt>Sugar</dt><dd>{item.sugar_level}</dd></div>
-          {item.ice_level === 'Hot'
-            ? <div><dt>Temp</dt><dd className="temp-hot">HOT</dd></div>
-            : <div><dt>Ice</dt><dd>{item.ice_level}</dd></div>}
+          {!item.plain && (
+            <>
+              {item.size && <div><dt>Size</dt><dd>{item.size}</dd></div>}
+              <div><dt>Sugar</dt><dd>{item.sugar_level}</dd></div>
+              {item.ice_level === 'Hot'
+                ? <div><dt>Temp</dt><dd className="temp-hot">HOT</dd></div>
+                : <div><dt>Ice</dt><dd>{item.ice_level}</dd></div>}
+            </>
+          )}
           {item.toppings.length > 0 && (
             <div><dt>Toppings</dt><dd>{item.toppings.join(', ')}</dd></div>
           )}

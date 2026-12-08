@@ -61,7 +61,7 @@ function declinedCard() {
   return { ...DECLINED_CARD, expiry: demoCard().expiry };
 }
 
-export default function KioskPayment({ totalCents, submitting, error, onPay, onBack, language = 'en' }) {
+export default function KioskPayment({ cart = [], totalCents, submitting, error, onPay, onBack, language = 'en' }) {
   const heading = useRef(null);
   const [method, setMethod] = useState('card');
   const [card, setCard] = useState({ name: '', number: '', expiry: '', cvc: '' });
@@ -120,6 +120,19 @@ export default function KioskPayment({ totalCents, submitting, error, onPay, onB
   return (
     <section className="kiosk-checkout" aria-labelledby="checkout-heading" aria-busy={busy}>
       <h2 id="checkout-heading" ref={heading} tabIndex={-1}>{t(language, 'pay')}</h2>
+      {cart.length > 0 && (
+        <section className="kiosk-payment-summary" aria-labelledby="payment-summary-heading">
+          <h3 id="payment-summary-heading">{t(language, 'yourOrder')}</h3>
+          <ul>
+            {cart.map((item) => (
+              <li key={item.id}>
+                <span>{item.quantity} × {item.name}</span>
+                <span>{money(Math.round(item.unit_price * 100) * item.quantity / 100)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <p className="sr-only" role="status" aria-atomic="true">{processing ? t(language, 'processingPayment') : ''}</p>
       <form onSubmit={pay} noValidate>

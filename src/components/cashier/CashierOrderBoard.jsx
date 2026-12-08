@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import DrinkIllustration from '../kiosk/DrinkIllustration';
 import CartPanel from './CartPanel';
+import { isBlendedDrink, isPlainDrink, plainCartItem } from '../plainDrinks';
 import { CAFFEINATED_CATEGORY, getMenuCategories, isCoffeeDrink } from './menuCategories';
 import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
 
@@ -42,8 +43,9 @@ export default function CashierOrderBoard({
   const [sugarLevel, setSugarLevel] = useState('100%');
   const [coldIceLevel, setColdIceLevel] = useState('Regular');
   const [hot, setHot] = useState(false);
-  // A hot drink is recorded as the ice level 'Hot' (served hot, no ice).
-  const iceLevel = hot ? 'Hot' : coldIceLevel;
+  // Blended drinks are always cold with regular ice; a hot drink is recorded as the ice level 'Hot' (no ice).
+  const blended = Boolean(selectedItem && isBlendedDrink(selectedItem));
+  const iceLevel = blended ? 'Regular' : hot ? 'Hot' : coldIceLevel;
   const [selectedToppingIds, setSelectedToppingIds] = useState([]);
   const [notes, setNotes] = useState('');
   const [columns, setColumns] = useState(posColumns);
@@ -78,6 +80,12 @@ export default function CashierOrderBoard({
   const unitPriceCents = selectedItem ? Math.round(Number(selectedItem.price) * 100) + sizePriceCents(size) + toppingTotalCents : 0;
 
   function selectItem(item) {
+    // Plain drinks such as water have nothing to adjust, so they go straight to the cart.
+    if (isPlainDrink(item)) {
+      setSelectedItem(null);
+      onAddToCart(plainCartItem(item));
+      return;
+    }
     setSelectedItem(item);
   }
 
@@ -175,25 +183,28 @@ export default function CashierOrderBoard({
             <fieldset className="pos-adjustment-group">
               <legend>Temperature</legend>
               {[false, true].map((isHot) => (
-                <label className={`pos-chip${hot === isHot ? ' is-selected' : ''}`} key={String(isHot)}>
+                <label className={`pos-chip${(iceLevel === 'Hot') === isHot ? ' is-selected' : ''}`} key={String(isHot)}>
                   <input
                     type="radio"
                     name="pos-temperature"
-                    checked={hot === isHot}
+                    checked={(iceLevel === 'Hot') === isHot}
+                    disabled={blended && isHot}
                     onChange={() => setHot(isHot)}
                   />
                   <span>{isHot ? 'Hot' : 'Cold'}</span>
                 </label>
               ))}
             </fieldset>
-            {!hot && <fieldset className="pos-adjustment-group">
+            {blended && <p className="blended-note pos-blended-note" role="note">Blended drinks are always served cold with regular ice.</p>}
+            {iceLevel !== 'Hot' && <fieldset className="pos-adjustment-group">
               <legend>Ice</legend>
               {ICE_LEVELS.map(({ value, label }) => (
-                <label className={`pos-chip${coldIceLevel === value ? ' is-selected' : ''}`} key={value}>
+                <label className={`pos-chip${iceLevel === value ? ' is-selected' : ''}`} key={value}>
                   <input
                     type="radio"
                     name="pos-ice"
-                    checked={coldIceLevel === value}
+                    checked={iceLevel === value}
+                    disabled={blended && value !== 'Regular'}
                     onChange={() => setColdIceLevel(value)}
                   />
                   <span>{label}</span>
@@ -332,7 +343,7 @@ export default function CashierOrderBoard({
               />
               <div className="pos-preview-details">
                 <h2>{selectedItem.name}</h2>
-                <p>{size} · {hot ? 'hot' : 'cold'} · {sugarLevel} sugar{!hot && ` · ${ICE_LEVELS.find((level) => level.value === coldIceLevel).label.toLowerCase()}`}</p>
+                <p>{size} · {iceLevel === 'Hot' ? 'hot' : 'cold'} · {sugarLevel} sugar{iceLevel !== 'Hot' && ` · ${ICE_LEVELS.find((level) => level.value === iceLevel).label.toLowerCase()}`}</p>
                 {selectedToppingItems.length > 0 && (
                   <p>{selectedToppingItems.map((topping) => topping.name).join(', ')}</p>
                 )}

@@ -9,6 +9,12 @@ const SIZE_INGREDIENT_FACTOR = { Small: 0.75, Medium: 1, Large: 1.25 };
 // Staff-only tools on the cashier screen: employee discounts (percent off the order) and manual drink prices.
 const EMPLOYEE_DISCOUNT_PERCENTS = [10, 20, 30, 50, 100];
 const MAX_PRICE_OVERRIDE_CENTS = 100000;
+// Drinks in these menu categories cannot be customized (no size, sugar, ice, toppings or notes).
+const NO_CUSTOMIZATION_CATEGORIES = new Set(['water', 'food']);
+const isPlainCategory = (category) => NO_CUSTOMIZATION_CATEGORIES.has(String(category ?? '').toLowerCase());
+// Blended drinks (slushies, smoothies, ice blended) are always served cold with regular ice.
+const isBlendedItem = (name, category) => String(category ?? '').toLowerCase() === 'ice-blended'
+    || /ice[ -]?blended|smoothie|slush/i.test(String(name ?? ''));
 const TAX_RATE = 0.0825;
 // Rewards: 1 point per whole dollar spent before tax. 100 points make the cheapest drink free.
 const POINTS_PER_DOLLAR = 1;
@@ -127,6 +133,9 @@ function validateOrderItems(items, allowPriceOverride = false) {
             menuItemId: item.menu_item_id,
             quantity: item.quantity,
             priceOverrideCents,
+            customized: item.size !== undefined || item.sugar_level !== undefined || item.ice_level !== undefined
+                || (Array.isArray(item.toppings) && item.toppings.length > 0)
+                || (typeof item.notes === 'string' && item.notes.trim() !== ''),
             sugarLevel: item.sugar_level || '100%',
             iceLevel: item.ice_level || 'Regular',
             size: item.size || DEFAULT_SIZE,
@@ -139,7 +148,7 @@ function validateOrderItems(items, allowPriceOverride = false) {
 async function loadMenuPrices(client, items) {
     const menuItemIds = [...new Set(items.map((item) => item.menuItemId))];
     const { rows } = await client.query(
-        'SELECT menu_item_id, price FROM menu_items WHERE menu_item_id = ANY($1::int[]);',
+        'SELECT menu_item_id, name, category, price FROM menu_items WHERE menu_item_id = ANY($1::int[]);',
         [menuItemIds]
     );
     const menuPrices = new Map(
@@ -148,6 +157,18 @@ async function loadMenuPrices(client, items) {
 
     if (menuPrices.size !== menuItemIds.length) {
         throw new OrderRequestError('The order contains a menu item that does not exist.');
+    }
+
+    // Plain drinks such as water are served as they are; record them with no sugar.
+    const plainNames = new Map(rows.filter((row) => isPlainCategory(row.category)).map((row) => [row.menu_item_id, row.name]));
+    const blendedNames = new Map(rows.filter((row) => isBlendedItem(row.name, row.category)).map((row) => [row.menu_item_id, row.name]));
+    for (const item of items) {
+        if (blendedNames.has(item.menuItemId) && item.iceLevel !== 'Regular') {
+            throw new OrderRequestError(`${blendedNames.get(item.menuItemId)} is blended, so it is always served cold with regular ice.`);
+        }
+        if (!plainNames.has(item.menuItemId)) continue;
+        if (item.customized) throw new OrderRequestError(`${plainNames.get(item.menuItemId)} cannot be customized.`);
+        item.sugarLevel = '0%';
     }
 
     return menuPrices;
@@ -419,4 +440,4 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
     }
 }
 
-module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, SIZE_INGREDIENT_FACTOR, DEFAULT_SIZE, EMPLOYEE_DISCOUNT_PERCENTS, hasSizeColumn, hasColumn };
+module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, SIZE_INGREDIENT_FACTOR, DEFAULT_SIZE, EMPLOYEE_DISCOUNT_PERCENTS, hasSizeColumn, hasColumn, isPlainCategory, isBlendedItem };

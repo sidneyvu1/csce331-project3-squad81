@@ -1,4 +1,4 @@
-const { OrderRequestError, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, DEFAULT_SIZE, hasColumn } = require('./orderService');
+const { OrderRequestError, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, DEFAULT_SIZE, hasColumn, isPlainCategory, isBlendedItem } = require('./orderService');
 const { toppingPriceCents } = require('./toppingPrices');
 
 // A member unlocks a signature drink after earning this many points over their lifetime.
@@ -104,8 +104,12 @@ async function saveSignature(pool, rawPhone, rawDrink) {
     if (await lifetimePoints(pool, phone) < SIGNATURE_UNLOCK_POINTS) {
         throw new OrderRequestError(`Earn ${SIGNATURE_UNLOCK_POINTS} rewards points to unlock a signature drink.`, 403);
     }
-    const { rows: menu } = await pool.query('SELECT menu_item_id FROM menu_items WHERE menu_item_id = $1;', [drink.menuItemId]);
+    const { rows: menu } = await pool.query('SELECT menu_item_id, name, category FROM menu_items WHERE menu_item_id = $1;', [drink.menuItemId]);
     if (!menu.length) throw new OrderRequestError('That base drink is not on the menu.');
+    if (isPlainCategory(menu[0].category)) throw new OrderRequestError(`${menu[0].name} cannot be a signature drink.`);
+    if (isBlendedItem(menu[0].name, menu[0].category) && drink.ice !== 'Regular') {
+        throw new OrderRequestError(`${menu[0].name} is blended, so it is always served cold with regular ice.`);
+    }
     if (drink.toppings.length > 0) {
         const { rows: found } = await pool.query(
             'SELECT inventory_id, item_name, category FROM inventory WHERE inventory_id = ANY($1);',

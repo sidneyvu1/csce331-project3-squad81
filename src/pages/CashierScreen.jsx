@@ -2,6 +2,7 @@ import { useStaff, StaffControls } from '../auth/StaffAuth';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CashierOrderBoard from '../components/cashier/CashierOrderBoard';
+import { orderLine } from '../components/plainDrinks';
 import './pages.css';
 
 async function fetchToppings() {
@@ -87,13 +88,7 @@ export default function CashierScreen() {
     setSubmitError('');
     setCompletedOrder(null);
     const orderItems = cart.map((item) => ({
-      menu_item_id: item.menu_item_id,
-      quantity: item.quantity,
-      size: item.size,
-      sugar_level: item.sugar_level,
-      ice_level: item.ice_level,
-      toppings: item.toppings.map((topping) => topping.inventory_id),
-      notes: item.notes,
+      ...orderLine(item),
       ...(item.original_unit_price !== undefined && { price_override_cents: Math.round(item.unit_price * 100) })
     }));
 

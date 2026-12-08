@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { translate as t } from '../kiosk/kioskText';
 import DrinkIllustration from '../kiosk/DrinkIllustration';
 import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
+import { isBlendedDrink } from '../plainDrinks';
 
 export default function DrinkCustomizationModal({
   item,
@@ -20,8 +21,9 @@ export default function DrinkCustomizationModal({
   const [sugarLevel, setSugarLevel] = useState('100%');
   const [coldIceLevel, setColdIceLevel] = useState('Regular');
   const [hot, setHot] = useState(false);
-  // A hot drink is recorded as the ice level 'Hot' (served hot, no ice).
-  const iceLevel = hot ? 'Hot' : coldIceLevel;
+  // Blended drinks are always cold with regular ice; a hot drink is recorded as the ice level 'Hot' (no ice).
+  const blended = isBlendedDrink(item);
+  const iceLevel = blended ? 'Regular' : hot ? 'Hot' : coldIceLevel;
   const [selectedToppings, setSelectedToppings] = useState([]);
   const [notes, setNotes] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -127,20 +129,22 @@ export default function DrinkCustomizationModal({
             <div className="sugar-level-options temperature-options">
               {[false, true].map((isHot) => (
                 <label
-                  className={`drink-adjustment-option${hot === isHot ? ' is-selected' : ''}`}
+                  className={`drink-adjustment-option${(iceLevel === 'Hot') === isHot ? ' is-selected' : ''}`}
                   key={String(isHot)}
                 >
                   <input
                     type="radio"
                     name="drink-temperature"
                     value={isHot ? 'Hot' : 'Cold'}
-                    checked={hot === isHot}
+                    checked={(iceLevel === 'Hot') === isHot}
+                    disabled={blended && isHot}
                     onChange={() => setHot(isHot)}
                   />
                   <span>{t(language, isHot ? 'hot' : 'cold')}</span>
                 </label>
               ))}
             </div>
+            {blended && <p className="blended-note" role="note">{t(language, 'blendedNote')}</p>}
           </fieldset>
           <fieldset className="drink-adjustment-control">
             <legend>{t(language, 'sugarLevel')}</legend>
@@ -162,19 +166,20 @@ export default function DrinkCustomizationModal({
               ))}
             </div>
           </fieldset>
-          {!hot && <fieldset className="ice-level-control">
+          {iceLevel !== 'Hot' && <fieldset className="ice-level-control">
             <legend>{t(language, 'iceLevel')}</legend>
             <div className="ice-level-options">
               {['Regular', 'Less', 'No Ice'].map((level) => (
                 <label
-                  className={`drink-adjustment-option${coldIceLevel === level ? ' is-selected' : ''}`}
+                  className={`drink-adjustment-option${iceLevel === level ? ' is-selected' : ''}`}
                   key={level}
                 >
                   <input
                     type="radio"
                     name="ice-level"
                     value={level}
-                    checked={coldIceLevel === level}
+                    checked={iceLevel === level}
+                    disabled={blended && level !== 'Regular'}
                     onChange={() => setColdIceLevel(level)}
                   />
                   <span>{level === 'Regular' ? t(language, 'regularIce') : level === 'Less' ? t(language, 'lessIce') : t(language, 'noIce')}</span>

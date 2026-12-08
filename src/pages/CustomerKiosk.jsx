@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import CartPanel from '../components/cashier/CartPanel';
 import DrinkCustomizationModal from '../components/cashier/DrinkCustomizationModal';
 import MenuBrowser from '../components/cashier/MenuBrowser';
@@ -11,6 +10,7 @@ import AssistantChat from '../components/kiosk/AssistantChat';
 import { kioskLanguages, translate as t } from '../components/kiosk/kioskText';
 import { useLanguage } from '../components/kiosk/LanguageContext';
 import KioskWeather from '../components/kiosk/KioskWeather';
+import { isPlainDrink, orderLine, plainCartItem } from '../components/plainDrinks';
 import './pages.css';
 
 // The browser reports an unreachable server as a bare "Failed to fetch".
@@ -187,13 +187,7 @@ export default function CustomerKiosk() {
     setSubmitError('');
     setCompletedOrder(null);
     const orderItems = cart.map((item) => ({
-      menu_item_id: item.menu_item_id,
-      quantity: item.quantity,
-      size: item.size,
-      sugar_level: item.sugar_level,
-      ice_level: item.ice_level,
-      toppings: item.toppings.map((topping) => topping.inventory_id),
-      notes: item.notes
+      ...orderLine(item)
     }));
 
     try {
@@ -359,7 +353,6 @@ export default function CustomerKiosk() {
         <h1 ref={pageHeading} tabIndex={-1}>{t(selectedLanguage, 'customerScreen')}</h1>
         <div className="customer-header-actions">
           <span className="cart-count">{t(selectedLanguage, 'cartCount', { count: cartDrinkCount })}</span>
-          <Link to="/" className="home-button">{t(selectedLanguage, 'home')}</Link>
         </div>
       </header>
 
@@ -369,6 +362,7 @@ export default function CustomerKiosk() {
       <main className={`page-content customer-page-content${checkoutStep !== 'menu' ? ' is-checkout-step' : ''}`}>
         {checkoutStep === 'payment' ? (
           <KioskPayment
+            cart={cart}
             totalCents={totalCents}
             language={selectedLanguage}
             submitting={submittingOrder}
@@ -379,7 +373,7 @@ export default function CustomerKiosk() {
         ) : checkoutStep === 'signature' && rewardsInfo?.signature_unlocked ? (
           <KioskSignature
             info={rewardsInfo}
-            menuItems={menuItems}
+            menuItems={menuItems.filter((item) => !isPlainDrink(item))}
             toppings={toppings}
             language={selectedLanguage}
             busy={signatureBusy}
@@ -431,7 +425,9 @@ export default function CustomerKiosk() {
             disabled={submittingOrder}
             onSelectItem={(item) => {
               setCompletedOrder(null);
-              setSelectedItem(item);
+              // Plain drinks such as water have nothing to customize, so they go straight to the cart.
+              if (isPlainDrink(item)) addToCart(plainCartItem(item));
+              else setSelectedItem(item);
             }}
           />
           <CartPanel

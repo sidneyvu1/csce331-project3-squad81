@@ -1,5 +1,5 @@
 const { toppingPriceCents } = require('./toppingPrices');
-const { SIZE_PRICE_CENTS, DEFAULT_SIZE } = require('./orderService');
+const { SIZE_PRICE_CENTS, DEFAULT_SIZE, isPlainCategory, isBlendedItem } = require('./orderService');
 const SIZES = Object.keys(SIZE_PRICE_CENTS);
 
 const SUGAR_LEVELS = ['120%', '100%', '70%', '50%', '30%', '0%'];
@@ -56,6 +56,9 @@ function buildSystemPrompt(menuItems, toppings, language = 'en') {
         `Sizes: ${SIZES.map((size) => `${size} (${SIZE_PRICE_CENTS[size] === 0 ? 'menu price' : `${SIZE_PRICE_CENTS[size] < 0 ? '-' : '+'}$${(Math.abs(SIZE_PRICE_CENTS[size]) / 100).toFixed(2)}`})`).join(', ')}. The menu prices are for ${DEFAULT_SIZE}.`,
         `Sugar levels: ${SUGAR_LEVELS.join(', ')}. Ice levels: ${ICE_LEVELS.join(', ')} (Hot means served hot, no ice; every other level is a cold drink). Hot and cold cost the same. Toppings are charged once per topping per drink.`,
         '',
+        'Water and food items cannot be customized: add them with only menu_item_id and quantity, and do not offer sizes, sugar, ice, toppings or notes for them.',
+        'Blended drinks (Ice-Blended category or names with Ice Blended) are always cold with regular ice: they cannot be hot or have less or no ice.',
+        '',
         'MENU:',
         menu || '(menu unavailable)',
         '',
@@ -91,12 +94,32 @@ function buildCartItem(args, menuById, toppingById) {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
         return { error: `quantity must be a whole number from 1 to ${MAX_QUANTITY}.` };
     }
+    if (isPlainCategory(menuItem.category)) {
+        const customized = ['size', 'sugar_level', 'ice_level', 'notes'].some((key) => args[key] !== undefined)
+            || (Array.isArray(args.topping_ids) && args.topping_ids.length > 0);
+        if (customized) return { error: `${menuItem.name} cannot be customized. Add it with only menu_item_id and quantity.` };
+        return {
+            item: {
+                menu_item_id: menuItem.menu_item_id,
+                name: menuItem.name,
+                quantity,
+                unit_price: Math.round(Number(menuItem.price) * 100) / 100,
+                toppings: [],
+                notes: '',
+                plain: true
+            }
+        };
+    }
+
     const size = args.size === undefined ? DEFAULT_SIZE : args.size;
     if (!SIZES.includes(size)) return { error: `size must be one of ${SIZES.join(', ')}.` };
     const sugar = args.sugar_level === undefined ? '100%' : args.sugar_level;
     const ice = args.ice_level === undefined ? 'Regular' : args.ice_level;
     if (!SUGAR_LEVELS.includes(sugar)) return { error: `sugar_level must be one of ${SUGAR_LEVELS.join(', ')}.` };
     if (!ICE_LEVELS.includes(ice)) return { error: `ice_level must be one of ${ICE_LEVELS.join(', ')}.` };
+    if (isBlendedItem(menuItem.name, menuItem.category) && ice !== 'Regular') {
+        return { error: `${menuItem.name} is blended, so it is always served cold with regular ice. It cannot be hot or have less or no ice.` };
+    }
 
     const ids = [...new Set((Array.isArray(args.topping_ids) ? args.topping_ids : []).map(Number))];
     const chosen = [];

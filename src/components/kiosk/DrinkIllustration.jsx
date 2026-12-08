@@ -3,6 +3,7 @@ import React, { useId } from 'react';
 function getDrinkPalette(name) {
   const normalizedName = name.toLowerCase();
 
+  if (normalizedName === 'water' || normalizedName.endsWith(' water')) return { color: '#cfe8f5' };
   if (normalizedName.includes('strawberry') && normalizedName.includes('matcha')) {
     return { top: '#789b59', bottom: '#df7374' };
   }
@@ -29,6 +30,9 @@ function getDrinkPalette(name) {
 function ToppingIllustration({ topping, x, y }) {
   const name = topping.name.toLowerCase();
 
+  if (name.includes('cheese foam')) {
+    return <ellipse cx={x} cy={y} rx="20" ry="9" fill="#fff3d6" stroke="#e2c58f" strokeWidth="2" />;
+  }
   if (name.includes('coffee jelly')) {
     return (
       <rect x={x - 16} y={y - 11} width="32" height="22" rx="4" fill="#51352d" />
@@ -76,6 +80,40 @@ function ToppingIllustration({ topping, x, y }) {
   return <circle cx={x} cy={y} r="13" fill="#573d33" />;
 }
 
+// A bubble waffle on its own (no cup), for waffle items on the food menu.
+function WaffleIllustration({ className }) {
+  return (
+    <svg className={className} viewBox="40 96 300 280" aria-hidden="true" focusable="false">
+      <ellipse cx="190" cy="352" rx="128" ry="17" fill="#d9cdb8" opacity=".58" />
+      <rect x="62" y="128" width="256" height="204" rx="64" fill="#e9a94a" stroke="#573d33" strokeWidth="7" />
+      <circle cx="110" cy="180" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="103" cy="173" r="6" fill="#fde9b4" />
+      <circle cx="163" cy="180" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="156" cy="173" r="6" fill="#fde9b4" />
+      <circle cx="216" cy="180" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="209" cy="173" r="6" fill="#fde9b4" />
+      <circle cx="269" cy="180" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="262" cy="173" r="6" fill="#fde9b4" />
+      <circle cx="110" cy="230" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="103" cy="223" r="6" fill="#fde9b4" />
+      <circle cx="163" cy="230" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="156" cy="223" r="6" fill="#fde9b4" />
+      <circle cx="216" cy="230" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="209" cy="223" r="6" fill="#fde9b4" />
+      <circle cx="269" cy="230" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="262" cy="223" r="6" fill="#fde9b4" />
+      <circle cx="110" cy="280" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="103" cy="273" r="6" fill="#fde9b4" />
+      <circle cx="163" cy="280" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="156" cy="273" r="6" fill="#fde9b4" />
+      <circle cx="216" cy="280" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="209" cy="273" r="6" fill="#fde9b4" />
+      <circle cx="269" cy="280" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="262" cy="273" r="6" fill="#fde9b4" />
+    </svg>
+  );
+}
+
 export default function DrinkIllustration({
   name,
   className,
@@ -83,6 +121,7 @@ export default function DrinkIllustration({
   toppings = []
 }) {
   const gradientId = `drink-gradient-${useId().replace(/:/g, '')}`;
+  if (/waffle/i.test(name)) return <WaffleIllustration className={className} />;
   const palette = getDrinkPalette(name);
   const liquidFill = palette.top
     ? `url(#${gradientId})`

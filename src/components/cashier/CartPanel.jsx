@@ -75,9 +75,11 @@ export default function CartPanel({
       const details = [
         `${item.quantity} × ${item.name}`,
         `${formatCurrency(unitCents)} ${t(language, 'each')}`,
-        `${t(language, 'size')}: ${t(language, `size${item.size ?? 'Medium'}`)}`,
-        `${t(language, 'sugar')}: ${item.sugar_level}`,
-        item.ice_level === 'Hot' ? t(language, 'hot') : `${t(language, 'ice')}: ${formatIceLevel(language, item.ice_level)}`
+        ...(item.plain ? [] : [
+          `${t(language, 'size')}: ${t(language, `size${item.size ?? 'Medium'}`)}`,
+          `${t(language, 'sugar')}: ${item.sugar_level}`,
+          item.ice_level === 'Hot' ? t(language, 'hot') : `${t(language, 'ice')}: ${formatIceLevel(language, item.ice_level)}`
+        ])
       ];
       if (item.toppings.length) {
         details.push(`${t(language, 'toppings')}: ${formatToppings(item)}`);
@@ -98,7 +100,9 @@ export default function CartPanel({
     <aside className="cashier-cart" aria-label={t(language, 'currentOrder')} aria-busy={submitting}>
       <header className="cashier-cart-header">
         <h2 ref={heading} tabIndex={-1}>{t(language, 'currentOrder')}</h2>
-        <span>{drinkCount} {t(language, drinkCount === 1 ? 'drink' : 'drinks')}</span>
+        {/* Keyed on the count so a new element replaces the old one: Google Translate wraps text in <font>
+            tags that React can no longer update, which left this stuck at an old number. */}
+        <span key={drinkCount}>{`${drinkCount} ${t(language, drinkCount === 1 ? 'drink' : 'drinks')}`}</span>
       </header>
 
       {speakOrder && cart.length > 0 && (
@@ -141,9 +145,13 @@ export default function CartPanel({
                   </button>
                 </div>
                 <dl className="cart-item-details">
-                  <div><dt>{t(language, 'size')}</dt><dd>{t(language, `size${item.size ?? 'Medium'}`)}</dd></div>
-                  <div><dt>{t(language, 'sugar')}</dt><dd>{item.sugar_level}</dd></div>
-                  <div><dt>{t(language, item.ice_level === 'Hot' ? 'temp' : 'ice')}</dt><dd className={item.ice_level === 'Hot' ? 'temp-hot' : undefined}>{formatIceLevel(language, item.ice_level)}</dd></div>
+                  {!item.plain && (
+                    <>
+                      <div><dt>{t(language, 'size')}</dt><dd>{t(language, `size${item.size ?? 'Medium'}`)}</dd></div>
+                      <div><dt>{t(language, 'sugar')}</dt><dd>{item.sugar_level}</dd></div>
+                      <div><dt>{t(language, item.ice_level === 'Hot' ? 'temp' : 'ice')}</dt><dd className={item.ice_level === 'Hot' ? 'temp-hot' : undefined}>{formatIceLevel(language, item.ice_level)}</dd></div>
+                    </>
+                  )}
                   {item.toppings.length > 0 && (
                     <div><dt>{t(language, 'toppings')}</dt><dd>{formatToppings(item)}</dd></div>
                   )}
@@ -219,44 +227,47 @@ export default function CartPanel({
         </ul>
       )}
 
-      {onDiscountChange && cart.length > 0 && (
-        <div className="employee-discount">
-          <label htmlFor="employee-discount">Employee discount</label>
-          <select
-            id="employee-discount"
-            value={discountPercent}
-            disabled={submitting}
-            onChange={(event) => onDiscountChange(Number(event.target.value))}
-          >
-            <option value={0}>None</option>
-            {EMPLOYEE_DISCOUNT_PERCENTS.map((percent) => (
-              <option key={percent} value={percent}>{percent}% off</option>
-            ))}
-          </select>
-        </div>
-      )}
-      <dl className="cart-totals">
-        <div><dt>{t(language, 'subtotal')}</dt><dd>{formatCurrency(subtotalCents)}</dd></div>
-        {discountCents > 0 && (
-          <div className="cart-discount"><dt>Employee discount ({discountPercent}%)</dt><dd>-{formatCurrency(discountCents)}</dd></div>
+      {/* Totals and the action button stay pinned to the bottom while the order list scrolls. */}
+      <div className="cart-footer">
+        {onDiscountChange && cart.length > 0 && (
+          <div className="employee-discount">
+            <label htmlFor="employee-discount">Employee discount</label>
+            <select
+              id="employee-discount"
+              value={discountPercent}
+              disabled={submitting}
+              onChange={(event) => onDiscountChange(Number(event.target.value))}
+            >
+              <option value={0}>None</option>
+              {EMPLOYEE_DISCOUNT_PERCENTS.map((percent) => (
+                <option key={percent} value={percent}>{percent}% off</option>
+              ))}
+            </select>
+          </div>
         )}
-        <div><dt>{t(language, 'tax')}</dt><dd>{formatCurrency(taxCents)}</dd></div>
-        <div className="cart-total"><dt>{t(language, 'total')}</dt><dd>{formatCurrency(totalCents)}</dd></div>
-      </dl>
-      {submitError && <p className="order-submit-message menu-error" role="alert">{submitError}</p>}
-      {completedOrder && (
-        <p className="order-submit-message order-submit-success" role="status">
-          {t(language, 'submittedSuccess', { order: completedOrder.order_id, total: completedOrder.total })}
-        </p>
-      )}
-      <button
-        className="submit-order-button"
-        type="button"
-        onClick={onSubmitOrder}
-        disabled={cart.length === 0 || submitting}
-      >
-        {submitting ? t(language, 'submitting') : submitLabel}
-      </button>
+        <dl className="cart-totals">
+          <div><dt>{t(language, 'subtotal')}</dt><dd>{formatCurrency(subtotalCents)}</dd></div>
+          {discountCents > 0 && (
+            <div className="cart-discount"><dt>Employee discount ({discountPercent}%)</dt><dd>-{formatCurrency(discountCents)}</dd></div>
+          )}
+          <div><dt>{t(language, 'tax')}</dt><dd>{formatCurrency(taxCents)}</dd></div>
+          <div className="cart-total"><dt>{t(language, 'total')}</dt><dd>{formatCurrency(totalCents)}</dd></div>
+        </dl>
+        {submitError && <p className="order-submit-message menu-error" role="alert">{submitError}</p>}
+        {completedOrder && (
+          <p className="order-submit-message order-submit-success" role="status">
+            {t(language, 'submittedSuccess', { order: completedOrder.order_id, total: completedOrder.total })}
+          </p>
+        )}
+        <button
+          className="submit-order-button"
+          type="button"
+          onClick={onSubmitOrder}
+          disabled={cart.length === 0 || submitting}
+        >
+          {submitting ? t(language, 'submitting') : submitLabel}
+        </button>
+      </div>
     </aside>
   );
 }

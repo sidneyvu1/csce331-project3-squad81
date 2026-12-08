@@ -2,7 +2,7 @@ const express = require('express');
 const path = require('path');
 const { Pool } = require('pg');
 const dotenv = require('dotenv').config();
-const { submitOrder, getRewardsBalance, OrderRequestError, hasSizeColumn } = require('./orderService');
+const { submitOrder, getRewardsBalance, OrderRequestError, hasSizeColumn, isPlainCategory } = require('./orderService');
 const { createStaffAuth } = require('./staffAuth');
 const { toppingPriceCents } = require('./toppingPrices');
 const { getSignatureStatus, saveSignature, deleteSignature } = require('./signatureService');
@@ -491,7 +491,7 @@ app.get('/api/kitchen/orders', ...requireRoles('manager', 'kitchen'), async (req
             `SELECT o.order_id, o.kitchen_status AS status,
                     GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - o.order_time))))::int AS age_seconds,
                     o.is_paid, o.payment_type,
-                    oi.quantity, m.name, oi.sugar_level, oi.ice_level, oi.toppings, oi.notes, ${sizeColumn} AS size
+                    oi.quantity, m.name, m.category, oi.sugar_level, oi.ice_level, oi.toppings, oi.notes, ${sizeColumn} AS size
              FROM orders o
              JOIN order_items oi ON oi.order_id = o.order_id
              JOIN menu_items m ON m.menu_item_id = oi.menu_item_id
@@ -513,6 +513,7 @@ app.get('/api/kitchen/orders', ...requireRoles('manager', 'kitchen'), async (req
             ordersById.get(row.order_id).items.push({
                 quantity: row.quantity,
                 name: row.name,
+                plain: isPlainCategory(row.category),
                 sugar_level: row.sugar_level,
                 ice_level: row.ice_level,
                 size: row.size,

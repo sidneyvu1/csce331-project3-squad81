@@ -89,6 +89,7 @@ export default function MenuBrowser({ menuItems, loading, error, disabled, onSel
 function getCategoryIconType(category) {
   const normalizedCategory = category.toLowerCase().replace(/[^a-z]/g, '');
 
+  if (normalizedCategory === 'food') return 'food';
   if (normalizedCategory.includes('fresh')) return 'coffee';
   if (normalizedCategory.includes('fruit')) return 'fruit';
   if (normalizedCategory.includes('ice')) return 'ice';
@@ -132,6 +133,12 @@ function CategoryIcon({ category }) {
         <>
           <path d="M20 4C11 4 5 6.5 5 12a5 5 0 0 0 5 5c5.5 0 8-6 10-13Z" />
           <path d="M4 21c3-6 7-9 13-13" />
+        </>
+      )}
+      {icon === 'food' && (
+        <>
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20" />
+          <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
         </>
       )}
       {icon === 'sparkle' && (

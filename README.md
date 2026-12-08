@@ -41,6 +41,24 @@ Only the Portal Hub links to the other views.
    PSQL_PORT=
    ```
 
+### Google staff sign-in
+
+Open the Cashier screen, select **Sign in**, then select **Continue with Google**
+on the hosted Auth0 login page. Successful sign-in returns to Cashier.
+
+In the Auth0 Dashboard, open **Authentication → Social → Google** and enable the
+`google-oauth2` connection for the SPA used by this project. Configure the connection
+with your Google OAuth web client ID and secret in Auth0. In Google Cloud, set the
+authorized redirect URI to `https://<Auth0 domain>/login/callback`. Keep the Google
+secret in Auth0. In the Auth0 SPA settings, allow the app's localhost and Render
+origins as callback URLs, logout URLs, and web origins.
+
+Staff access uses the exact Auth0 user ID from the Google sign-in (usually
+`google-oauth2|…`). After the user signs in and appears in **User Management → Users**,
+provision that ID in `staff_accounts.auth_subject` with the intended staff role.
+For grading, do this for `reveille.bubbletea@gmail.com` and verify their sign-in on
+Render. If the Google OAuth app is in testing mode, add that account as a test user.
+
 ### Development
 
 Run both the backend and the frontend dev server with one command:

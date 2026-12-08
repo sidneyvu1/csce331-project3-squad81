@@ -45,9 +45,21 @@ function StaffSession({ children }) {
     finally { setLoadingProfile(false); }
   }, [request]);
   useEffect(() => { if (auth.isAuthenticated) loadProfile(); else setStaff(null); }, [auth.isAuthenticated, loadProfile]);
+  async function login(returnTo, chooseAccount = false) {
+    setError('');
+    try {
+      await auth.loginWithRedirect({
+        appState: { returnTo },
+        ...(chooseAccount && { authorizationParams: { prompt: 'login' } })
+      });
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+
   return <StaffContext.Provider value={{ configured: true, loading: auth.isLoading || loadingProfile, authenticated: auth.isAuthenticated, staff,
     error: auth.error?.message || error, request, retry: loadProfile,
-    login: (returnTo) => auth.loginWithRedirect({ appState: { returnTo } }).catch((failure) => setError(failure.message)),
+    login,
     logout: () => auth.logout({ logoutParams: { returnTo: window.location.origin } }) }}>{children}</StaffContext.Provider>;
 }
 
@@ -67,7 +79,7 @@ export function StaffControls({ language = 'en' } = {}) {
   </div>;
 }
 
-export function StaffRoute({ roles, children }) {
+export function StaffRoute({ roles, children, title = 'Staff access', signInHint }) {
   const auth = useStaff();
   if (auth.loading) return <div className="hub-container" role="status">Checking staff access…</div>;
   if (auth.staff && roles.includes(auth.staff.role)) return children;
@@ -79,13 +91,16 @@ export function StaffRoute({ roles, children }) {
         <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
       </div>
       <p className="kiosk-eyebrow">Bubble Tea POS</p>
-      <h1>Staff access</h1>
+      <h1>{title}</h1>
       <p className={isProblem ? 'staff-access-message staff-access-message-problem' : 'staff-access-message'} role={isProblem ? 'alert' : undefined}>{message}</p>
+      {auth.configured && !auth.authenticated && signInHint && <p className="staff-access-message">{signInHint}</p>}
       <div className="staff-access-actions">
-        {auth.configured && !auth.authenticated && <button className="submit-order-button" onClick={() => auth.login(window.location.pathname)}>Sign in</button>}
+        {auth.configured && !auth.authenticated && (
+          <button type="button" className="submit-order-button" onClick={() => auth.login(window.location.pathname)}>Sign in</button>
+        )}
         {auth.authenticated && <>
           <button className="submit-order-button" onClick={auth.retry}>Retry access</button>
-          <button className="manager-small-button" onClick={() => auth.login(window.location.pathname)}>Sign in again</button>
+          <button className="manager-small-button" onClick={() => auth.login(window.location.pathname, true)}>Sign in again</button>
           <button className="manager-small-button" onClick={auth.logout}>Log out</button>
         </>}
         <Link className="staff-access-home" to="/">Back to home</Link>

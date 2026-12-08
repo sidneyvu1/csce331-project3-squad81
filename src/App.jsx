@@ -21,7 +21,15 @@ export default function App() {
           <Routes>
             <Route path="/" element={<PortalHub />} />
             <Route path="/manager" element={<StaffRoute roles={['manager']}><ManagerDashboard /></StaffRoute>} />
-            <Route path="/cashier" element={<StaffRoute roles={['manager', 'cashier']}><CashierScreen /></StaffRoute>} />
+            <Route path="/cashier" element={
+              <StaffRoute
+                roles={['manager', 'cashier']}
+                title="Cashier sign-in"
+                signInHint="On the next screen, choose Continue with Google to sign in with your Google account."
+              >
+                <CashierScreen />
+              </StaffRoute>
+            } />
             <Route path="/kiosk" element={<ReadAloud><CustomerKiosk /></ReadAloud>} />
             <Route path="/kitchen" element={<StaffRoute roles={['manager', 'kitchen']}><KitchenDisplay /></StaffRoute>} />
           </Routes>

@@ -2099,7 +2099,6 @@ dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
 
   /* Keep the floating assistant and font-size buttons from covering page content */
   .customer-page .customer-page-content:not(.is-checkout-step) { flex: 1 1 auto; }
-  .customer-page .customer-workspace > .cashier-cart { padding-bottom: 84px; }
   .ticket-wait { margin: 2px 0 0; }
   .ticket-wait.is-late { color: #a32626; font-weight: 700; }
 
@@ -2490,3 +2489,14 @@ dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
   .cart-quantity-control button { width: 38px; height: 38px; }
   .cart-quantity-control output { min-width: 22px; font-size: calc((17px) * var(--content-text-scale, 1)); font-weight: 700; }
   .cart-item-remove { flex-basis: 38px; width: 38px; height: 38px; }
+
+
+  /* Order panel: the whole panel scrolls so every drink can be reviewed, while the totals and the
+     checkout button stay pinned at the bottom of the panel. */
+  .cashier-cart:has(.cart-footer) { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
+  .cashier-cart:has(.cart-footer) .cart-items { flex: none; overflow: visible; min-height: 0; }
+  .cart-footer { position: sticky; bottom: -22px; z-index: 1; margin: auto -22px -22px; padding: 12px 22px 22px; border-radius: 0 0 12px 12px; background: var(--color-surface); box-shadow: 0 -10px 14px -12px rgba(70, 45, 36, .35); }
+  .cart-footer .cart-totals { margin-top: 0; }
+  /* Leave room for the floating "Ask the assistant" button under the checkout button. */
+  .customer-page .cart-footer { padding-bottom: 58px; }
+  .cart-footer .submit-order-button { width: 100%; }

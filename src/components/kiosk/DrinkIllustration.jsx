@@ -80,23 +80,36 @@ function ToppingIllustration({ topping, x, y }) {
   return <circle cx={x} cy={y} r="13" fill="#573d33" />;
 }
 
-// A bubble waffle rolled into a paper cone, for waffle items on the food menu.
+// A bubble waffle on its own (no cup), for waffle items on the food menu.
 function WaffleIllustration({ className }) {
   return (
-    <svg className={className} viewBox="0 0 360 400" aria-hidden="true" focusable="false">
-      <ellipse cx="184" cy="359" rx="122" ry="17" fill="#d9cdb8" opacity=".58" />
-      <path d="M74 200c-6-64 70-104 132-100 62 4 116 40 106 104-4 26-26 40-48 42H122c-26-2-46-20-48-46Z" fill="#e9a94a" stroke="#573d33" strokeWidth="7" strokeLinejoin="round" />
-      <circle cx="118" cy="196" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
-      <circle cx="158" cy="172" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
-      <circle cx="202" cy="164" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
-      <circle cx="246" cy="172" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
-      <circle cx="284" cy="196" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
-      <circle cx="138" cy="224" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
-      <circle cx="180" cy="206" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
-      <circle cx="224" cy="206" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
-      <circle cx="264" cy="224" r="19" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
-      <path d="M100 240h168l-44 104a22 22 0 0 1-20 13h-40a22 22 0 0 1-20-13L100 240Z" fill="#fffaf0" stroke="#573d33" strokeWidth="7" strokeLinejoin="round" />
-      <path d="M118 270h132M134 304h100" fill="none" stroke="#c97855" strokeWidth="7" strokeLinecap="round" />
+    <svg className={className} viewBox="40 96 300 280" aria-hidden="true" focusable="false">
+      <ellipse cx="190" cy="352" rx="128" ry="17" fill="#d9cdb8" opacity=".58" />
+      <rect x="62" y="128" width="256" height="204" rx="64" fill="#e9a94a" stroke="#573d33" strokeWidth="7" />
+      <circle cx="110" cy="180" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="103" cy="173" r="6" fill="#fde9b4" />
+      <circle cx="163" cy="180" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="156" cy="173" r="6" fill="#fde9b4" />
+      <circle cx="216" cy="180" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="209" cy="173" r="6" fill="#fde9b4" />
+      <circle cx="269" cy="180" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="262" cy="173" r="6" fill="#fde9b4" />
+      <circle cx="110" cy="230" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="103" cy="223" r="6" fill="#fde9b4" />
+      <circle cx="163" cy="230" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="156" cy="223" r="6" fill="#fde9b4" />
+      <circle cx="216" cy="230" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="209" cy="223" r="6" fill="#fde9b4" />
+      <circle cx="269" cy="230" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="262" cy="223" r="6" fill="#fde9b4" />
+      <circle cx="110" cy="280" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="103" cy="273" r="6" fill="#fde9b4" />
+      <circle cx="163" cy="280" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="156" cy="273" r="6" fill="#fde9b4" />
+      <circle cx="216" cy="280" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="209" cy="273" r="6" fill="#fde9b4" />
+      <circle cx="269" cy="280" r="22" fill="#f7cf74" stroke="#b9782a" strokeWidth="4" />
+      <circle cx="262" cy="273" r="6" fill="#fde9b4" />
     </svg>
   );
 }

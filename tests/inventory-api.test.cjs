@@ -59,3 +59,36 @@ test('PATCH reports concurrent changes and database failures', async () => {
     assert.equal(res.code, code);
   }
 });
+
+test('inventory items can be renamed, but not to a duplicate or empty name', async () => {
+  const calls = [];
+  const routes = api(async (sql, values) => {
+    calls.push(sql);
+    if (sql.startsWith('SELECT inventory_id, item_name, category FROM inventory')) return { rows: [{ inventory_id: 1, item_name: 'Oat Milk', category: 'Milk' }] };
+    if (sql.startsWith('SELECT 1 FROM inventory')) return { rows: values[0] === 'Fresh Milk' ? [{}] : [] };
+    if (sql.startsWith('UPDATE inventory SET item_name')) return { rows: [{ inventory_id: 1, item_name: values[0] }] };
+    return { rows: [] };
+  });
+  const rename = async (item_name) => {
+    const res = response();
+    await routes['PATCH /api/inventory/:id/name']({ params: { id: '1' }, body: { item_name } }, res);
+    return res;
+  };
+  const ok = await rename('  Barista   Oat Milk ');
+  assert.equal(ok.code, 200);
+  assert.equal(ok.body.item.item_name, 'Barista Oat Milk');
+  assert.equal((await rename('Fresh Milk')).code, 409);
+  assert.equal((await rename('   ')).code, 400);
+  assert.equal((await rename('x'.repeat(61))).code, 400);
+});
+
+test('a priced topping cannot be renamed to a name with no price', async () => {
+  const routes = api(async (sql) => {
+    if (sql.startsWith('SELECT inventory_id, item_name, category FROM inventory')) return { rows: [{ inventory_id: 15, item_name: 'Cheese Foam', category: 'Topping' }] };
+    throw new Error('Must not update');
+  });
+  const res = response();
+  await routes['PATCH /api/inventory/:id/name']({ params: { id: '15' }, body: { item_name: 'Cream Cloud' } }, res);
+  assert.equal(res.code, 409);
+  assert.match(res.body.error, /priced by its name/);
+});

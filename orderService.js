@@ -15,6 +15,12 @@ const isPlainCategory = (category) => NO_CUSTOMIZATION_CATEGORIES.has(String(cat
 // Blended drinks (slushies, smoothies, ice blended) are always served cold with regular ice.
 const isBlendedItem = (name, category) => String(category ?? '').toLowerCase() === 'ice-blended'
     || /ice[ -]?blended|smoothie|slush/i.test(String(name ?? ''));
+// Discount codes customers can type at the kiosk: percent off the order before tax.
+const PROMO_CODES = new Map([['WELCOME10', 10], ['BOBA15', 15], ['STUDENT20', 20]]);
+function findPromoCode(raw) {
+    const code = String(raw ?? '').trim().toUpperCase();
+    return PROMO_CODES.has(code) ? { code, percent: PROMO_CODES.get(code) } : null;
+}
 const TAX_RATE = 0.0825;
 // Rewards: 1 point per whole dollar spent before tax. 100 points make the cheapest drink free.
 const POINTS_PER_DOLLAR = 1;
@@ -259,7 +265,7 @@ async function deductInventory(client, inventoryRequirements) {
     }
 }
 
-function calculateOrderTotals(items, menuPrices, inventoryById, redeemReward = false, employeeDiscountPercent = 0) {
+function calculateOrderTotals(items, menuPrices, inventoryById, redeemReward = false, employeeDiscountPercent = 0, promoPercent = 0) {
     const subtotalCents = items.reduce(
         (total, item) => total + itemPriceCents(item, menuPrices, inventoryById) * item.quantity,
         0
@@ -274,12 +280,15 @@ function calculateOrderTotals(items, menuPrices, inventoryById, redeemReward = f
         : 0;
     // An employee discount takes a percentage off what is left after any reward.
     const employeeDiscountCents = Math.round((subtotalCents - discountCents) * employeeDiscountPercent / 100);
-    const taxableCents = subtotalCents - discountCents - employeeDiscountCents;
+    // A kiosk discount code takes its percentage off what is left after any reward.
+    const promoDiscountCents = Math.round((subtotalCents - discountCents - employeeDiscountCents) * promoPercent / 100);
+    const taxableCents = subtotalCents - discountCents - employeeDiscountCents - promoDiscountCents;
     const taxCents = Math.round(taxableCents * TAX_RATE);
     return {
         subtotalCents,
         discountCents,
         employeeDiscountCents,
+        promoDiscountCents,
         taxCents,
         totalCents: taxableCents + taxCents,
         pointsEarned: Math.floor(taxableCents / 100) * POINTS_PER_DOLLAR,
@@ -390,9 +399,12 @@ async function insertOrderItems(client, orderId, items, menuPrices, inventoryByI
 }
 
 // staffOptions is set only for orders from a signed-in staff member: { employeeDiscountPercent }.
-async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null, rawPayment = null, staffOptions = null) {
+// rawPromoCode is a discount code typed at the kiosk; it is checked here, never trusted from the browser.
+async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null, rawPayment = null, staffOptions = null, rawPromoCode = null) {
     const items = validateOrderItems(rawItems, Boolean(staffOptions));
     const employeeDiscountPercent = validateEmployeeDiscount(staffOptions?.employeeDiscountPercent);
+    const promo = rawPromoCode ? findPromoCode(rawPromoCode) : null;
+    if (rawPromoCode && !promo) throw new OrderRequestError('That discount code is not valid.');
     const rewards = validateRewardsRequest(rawRewards);
     const paymentRequest = validatePaymentRequest(rawPayment);
     const client = await pool.connect();
@@ -405,7 +417,7 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
         if (rewards?.redeem && customer.points < REDEEM_POINTS) {
             throw new OrderRequestError(`You need ${REDEEM_POINTS} points to redeem a free drink.`, 409);
         }
-        const totals = calculateOrderTotals(items, menuPrices, inventoryById, Boolean(rewards?.redeem), employeeDiscountPercent);
+        const totals = calculateOrderTotals(items, menuPrices, inventoryById, Boolean(rewards?.redeem), employeeDiscountPercent, promo?.percent ?? 0);
         const payment = resolvePayment(paymentRequest, totals.totalCents);
         const orderId = await insertOrder(client, totals, employeeId, customer?.customer_id ?? null, payment);
         await insertOrderItems(client, orderId, items, menuPrices, inventoryById);
@@ -418,6 +430,8 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
             subtotal: (totals.subtotalCents / 100).toFixed(2),
             reward_discount: (totals.discountCents / 100).toFixed(2),
             employee_discount: (totals.employeeDiscountCents / 100).toFixed(2),
+            promo_discount: (totals.promoDiscountCents / 100).toFixed(2),
+            ...(promo && { promo_code: promo.code }),
             tax: (totals.taxCents / 100).toFixed(2),
             total: (totals.totalCents / 100).toFixed(2),
             number_of_drinks: totals.numberOfDrinks,
@@ -440,4 +454,4 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
     }
 }
 
-module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, SIZE_INGREDIENT_FACTOR, DEFAULT_SIZE, EMPLOYEE_DISCOUNT_PERCENTS, hasSizeColumn, hasColumn, isPlainCategory, isBlendedItem };
+module.exports = { submitOrder, getRewardsBalance, OrderRequestError, REDEEM_POINTS, normalizePhone, SUGAR_LEVELS, ICE_LEVELS, SIZE_PRICE_CENTS, SIZE_INGREDIENT_FACTOR, DEFAULT_SIZE, EMPLOYEE_DISCOUNT_PERCENTS, hasSizeColumn, hasColumn, isPlainCategory, isBlendedItem, findPromoCode };

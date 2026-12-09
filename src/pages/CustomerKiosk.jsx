@@ -59,6 +59,8 @@ export default function CustomerKiosk() {
   const [rewardsInfo, setRewardsInfo] = useState(null);
   const [redeemReward, setRedeemReward] = useState(false);
   const [lookingUpRewards, setLookingUpRewards] = useState(false);
+  // Discount code typed at checkout: { code, percent }. The server checks it again when the order is placed.
+  const [promo, setPromo] = useState(null);
   const [signatureBusy, setSignatureBusy] = useState(false);
   const [signatureError, setSignatureError] = useState('');
 
@@ -75,8 +77,28 @@ export default function CustomerKiosk() {
   // Redeeming makes one unit of the cheapest drink free. The server recomputes this authoritatively.
   const cheapestItem = cart.reduce((best, item) => (!best || item.unit_price < best.unit_price ? item : best), null);
   const rewardDiscountCents = redeemReward && cheapestItem ? Math.round(cheapestItem.unit_price * 100) : 0;
-  const taxCents = Math.round((subtotalCents - rewardDiscountCents) * 0.0825);
-  const totalCents = subtotalCents - rewardDiscountCents + taxCents;
+  const promoDiscountCents = promo ? Math.round((subtotalCents - rewardDiscountCents) * promo.percent / 100) : 0;
+  const taxCents = Math.round((subtotalCents - rewardDiscountCents - promoDiscountCents) * 0.0825);
+  const totalCents = subtotalCents - rewardDiscountCents - promoDiscountCents + taxCents;
+
+  // Returns an error message, or '' when the code was applied.
+  async function applyPromo(code) {
+    try {
+      const response = await fetch('/api/discount-codes/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code })
+      });
+      const data = (response.headers.get('content-type') || '').includes('application/json') ? await response.json() : {};
+      // Only a 404 means the code itself is wrong; anything else is a problem reaching the server.
+      if (response.status === 404) return data.error || 'That discount code is not valid.';
+      if (!response.ok) return data.error || 'We could not check that code right now. Please try again.';
+      setPromo({ code: data.code, percent: data.percent });
+      return '';
+    } catch (failure) {
+      return describeFailure(failure, 'Unable to check that code.');
+    }
+  }
 
   function resetRewards() {
     setRedeemReward(false);
@@ -197,7 +219,8 @@ export default function CustomerKiosk() {
         body: JSON.stringify({
           items: orderItems,
           payment_method: payment.method,
-          ...(rewardsPhone && { rewards_phone: rewardsPhone, redeem_reward: redeemReward })
+          ...(rewardsPhone && { rewards_phone: rewardsPhone, redeem_reward: redeemReward }),
+          ...(promo && { promo_code: promo.code })
         })
       });
       const contentType = response.headers.get('content-type') || '';
@@ -220,6 +243,7 @@ export default function CustomerKiosk() {
 
       setCart([]);
       resetRewards();
+      setPromo(null);
       setCompletedOrder({ ...data.order, items: cart, rewardsPhone, payment });
       setCheckoutStep('confirmation');
       try {
@@ -363,6 +387,10 @@ export default function CustomerKiosk() {
         {checkoutStep === 'payment' ? (
           <KioskPayment
             cart={cart}
+            promo={promo}
+            promoDiscountCents={promoDiscountCents}
+            onApplyPromo={applyPromo}
+            onRemovePromo={() => setPromo(null)}
             totalCents={totalCents}
             language={selectedLanguage}
             submitting={submittingOrder}
@@ -436,6 +464,9 @@ export default function CustomerKiosk() {
             subtotalCents={subtotalCents}
             taxCents={taxCents}
             totalCents={totalCents}
+            discountCents={promoDiscountCents}
+            discountLabel={promo ? t(selectedLanguage, 'discountLine', { code: promo.code }) : undefined}
+            expandable
             onUpdateQuantity={updateCartQuantity}
             onRemoveItem={removeCartItem}
             submitting={submittingOrder}

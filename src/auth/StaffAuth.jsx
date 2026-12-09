@@ -69,9 +69,13 @@ export function StaffControls({ language = 'en' } = {}) {
   const auth = useStaff();
   if (!auth.configured) return null;
   const name = auth.staff?.display_name;
+  // Initials of the first and last name, e.g. "Zoe Yau" -> "ZY".
+  const words = (name || '').trim().split(/\s+/).filter(Boolean);
+  const initials = words.length === 0 ? '?' : `${words[0][0]}${words.length > 1 ? words[words.length - 1][0] : ''}`.toUpperCase();
   return <div className="cashier-header-actions staff-controls">
-    {auth.staff && <span className="staff-chip">
-      <span className="staff-avatar" aria-hidden="true">{(name || '?').trim().charAt(0).toUpperCase()}</span>
+    {/* translate="no": Google Translate otherwise turns names into words (for example "Lena" into "With you"). */}
+    {auth.staff && <span className="staff-chip notranslate" translate="no">
+      <span className="staff-avatar" aria-hidden="true">{initials}</span>
       <span className="staff-name">{name}</span>
       <span className="staff-role">{auth.staff.role}</span>
     </span>}

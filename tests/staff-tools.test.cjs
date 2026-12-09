@@ -96,3 +96,18 @@ test('the discount is recorded on the order once the migration is applied, and o
   assert.match(insert.sql, /employee_discount/);
   assert.equal(insert.values.at(-1), '2.00');
 });
+
+test('kiosk discount codes take a percentage off before tax and are checked on the server', async () => {
+  const { findPromoCode } = require('../orderService');
+  assert.deepEqual(findPromoCode(' boba15 '), { code: 'BOBA15', percent: 15 });
+  assert.equal(findPromoCode('FREEBOBA'), null);
+  // 2 x $5.00 = $10.00; 15% off = $1.50; tax 8.25% of $8.50 = $0.70; total $9.20.
+  const order = await submitOrder(database().pool, [{ menu_item_id: 1, quantity: 2 }], null, null, { method: 'card' }, null, 'boba15');
+  assert.equal(order.promo_discount, '1.50');
+  assert.equal(order.promo_code, 'BOBA15');
+  assert.equal(order.total, '9.20');
+  await assert.rejects(
+    submitOrder(database().pool, [{ menu_item_id: 1, quantity: 1 }], null, null, { method: 'card' }, null, 'FREEBOBA'),
+    /not valid/
+  );
+});

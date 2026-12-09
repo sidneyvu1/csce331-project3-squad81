@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../kiosk/LanguageContext';
+import { AccessibilityOptions, KioskAccessibilityContext, useAccessibilitySettings } from './kioskAccessibility';
 
 const OrderSpeechContext = createContext(null);
 
@@ -22,7 +23,49 @@ export function readableText(element) {
   return (element.getAttribute('data-read-aloud') || element.getAttribute('aria-label') || clone.textContent || '').replace(/\s+/g, ' ').trim();
 }
 
+// Whole-screen zoom for the kiosk (everything grows together, not just text).
+const ZOOM_LEVELS = [75, 90, 100, 125, 150, 175];
+
+function useKioskZoom() {
+  const [zoom, setZoom] = useState(100);
+  useEffect(() => {
+    const root = document.documentElement;
+    // From 150% the kiosk switches from fit-to-window to a scrolling page so items keep enough room.
+    if (zoom >= 150) root.dataset.kioskZoomScroll = '';
+    else delete root.dataset.kioskZoomScroll;
+    if (zoom === 100) {
+      root.style.removeProperty('zoom');
+      root.style.removeProperty('--kiosk-zoom');
+      delete root.dataset.kioskZoom;
+    } else {
+      // CSS zoom also scales viewport-height layouts, so --kiosk-zoom lets the CSS divide them back to fit the window.
+      root.style.zoom = String(zoom / 100);
+      root.style.setProperty('--kiosk-zoom', String(zoom / 100));
+      root.dataset.kioskZoom = String(zoom);
+    }
+  }, [zoom]);
+  // Leaving the kiosk (for example to a staff page) puts the zoom back to normal.
+  useEffect(() => () => {
+    const root = document.documentElement;
+    root.style.removeProperty('zoom');
+    root.style.removeProperty('--kiosk-zoom');
+    delete root.dataset.kioskZoom;
+    delete root.dataset.kioskZoomScroll;
+  }, []);
+  const index = ZOOM_LEVELS.indexOf(zoom);
+  return {
+    zoom,
+    canZoomOut: index > 0,
+    canZoomIn: index < ZOOM_LEVELS.length - 1,
+    zoomOut: () => setZoom(ZOOM_LEVELS[Math.max(0, index - 1)]),
+    zoomIn: () => setZoom(ZOOM_LEVELS[Math.min(ZOOM_LEVELS.length - 1, index + 1)]),
+    reset: () => setZoom(100)
+  };
+}
+
 export default function ReadAloud({ children }) {
+  const kioskZoom = useKioskZoom();
+  const accessibility = useAccessibilitySettings();
   const { language } = useLanguage();
   const [enabled, setEnabled] = useState(false);
   const [message, setMessage] = useState('');
@@ -78,6 +121,15 @@ export default function ReadAloud({ children }) {
     }, 500);
   }
 
+  // A new customer starts with the kiosk's default settings.
+  function resetForNextCustomer() {
+    stop();
+    setEnabled(false);
+    setMessage('');
+    kioskZoom.reset();
+    accessibility.resetAll();
+  }
+
   function readScreen() {
     const root = content.current;
     const scope = root.querySelector('[role="dialog"]') || root.querySelector('main') || root;
@@ -99,7 +151,7 @@ export default function ReadAloud({ children }) {
         if (!enabled) speak('Read aloud enabled. Hover over text or use the Tab key to hear it.');
       }}>
         <span className="read-aloud-switch" aria-hidden="true" />
-        Read aloud
+        <span className="read-aloud-toggle-text">Read aloud</span>
         <span className="read-aloud-state" aria-hidden="true">{enabled ? 'On' : 'Off'}</span>
       </button>
       <button type="button" aria-label="Read this screen" disabled={!supported || !enabled} onClick={readScreen}>
@@ -110,6 +162,16 @@ export default function ReadAloud({ children }) {
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
         <span className="read-aloud-text">Stop</span>
       </button>
+      <div className="kiosk-zoom" role="group" aria-label="Screen zoom">
+        <span className="kiosk-zoom-label" aria-hidden="true">Zoom</span>
+        <button type="button" aria-label="Zoom out" disabled={!kioskZoom.canZoomOut} onClick={kioskZoom.zoomOut}>−</button>
+        <button type="button" className="kiosk-zoom-value" aria-label={`Zoom ${kioskZoom.zoom} percent. Reset to 100 percent`} disabled={kioskZoom.zoom === 100} onClick={kioskZoom.reset}>
+          {kioskZoom.zoom}%
+        </button>
+        <button type="button" aria-label="Zoom in" disabled={!kioskZoom.canZoomIn} onClick={kioskZoom.zoomIn}>+</button>
+        <span className="sr-only" role="status" aria-atomic="true">{kioskZoom.zoom === 100 ? '' : `Zoom ${kioskZoom.zoom} percent`}</span>
+      </div>
+      <AccessibilityOptions settings={accessibility.settings} toggle={accessibility.toggle} resetAll={accessibility.resetAll} />
       <span className="read-aloud-status" role="status">{!supported ? 'Read aloud is not supported in this browser.' : message || 'Hover over text or use the Tab key to hear it.'}</span>
     </section>
     <div ref={content}
@@ -123,7 +185,9 @@ export default function ReadAloud({ children }) {
       onClickCapture={stop}
       onKeyDownCapture={(event) => { if (event.key === 'Escape') stop(); }}>
       <OrderSpeechContext.Provider value={supported ? (text) => speak(text, true) : null}>
-        {children}
+        <KioskAccessibilityContext.Provider value={{ resetForNextCustomer }}>
+          {children}
+        </KioskAccessibilityContext.Provider>
       </OrderSpeechContext.Provider>
     </div>
   </div>;

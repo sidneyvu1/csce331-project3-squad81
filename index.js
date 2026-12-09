@@ -2,10 +2,11 @@ const express = require('express');
 const path = require('path');
 const { Pool } = require('pg');
 const dotenv = require('dotenv').config();
-const { submitOrder, getRewardsBalance, OrderRequestError, hasSizeColumn, isPlainCategory, findPromoCode } = require('./orderService');
+const { submitOrder, getRewardsBalance, OrderRequestError, hasSizeColumn, hasColumn, isPlainCategory, findPromoCode } = require('./orderService');
 const { createStaffAuth } = require('./staffAuth');
 const { toppingPriceCents } = require('./toppingPrices');
 const { getSignatureStatus, saveSignature, deleteSignature } = require('./signatureService');
+const { MILK, SWEETENER } = require('./menuRules');
 const { runAssistant, createRateLimiter, AssistantRequestError } = require('./assistantService');
 
 // Create express app
@@ -343,8 +344,19 @@ app.patch('/api/inventory/:id', ...requireRoles('manager'), async (req, res) => 
 
 app.get('/api/menu', async (req, res) => {
     try {
+        // Flags from each recipe tell the screens which options apply: milk and sweetener only where the drink has them,
+        // and toppings it already comes with (shown as "Extra", or blocked for cheese foam).
         const { rows } = await pool.query(
-            'SELECT menu_item_id, name, category, price FROM menu_items ORDER BY category, name;'
+            `SELECT m.menu_item_id, m.name, m.category, m.price,
+                    EXISTS (SELECT 1 FROM menu_item_ingredients r JOIN inventory i ON i.inventory_id = r.inventory_id
+                            WHERE r.menu_item_id = m.menu_item_id AND i.item_name = ANY($1)) AS has_milk,
+                    EXISTS (SELECT 1 FROM menu_item_ingredients r JOIN inventory i ON i.inventory_id = r.inventory_id
+                            WHERE r.menu_item_id = m.menu_item_id AND i.item_name = ANY($2)) AS has_sweetener,
+                    COALESCE((SELECT array_agg(i.item_name ORDER BY i.item_name) FROM menu_item_ingredients r
+                              JOIN inventory i ON i.inventory_id = r.inventory_id
+                              WHERE r.menu_item_id = m.menu_item_id AND i.category = 'Topping'), '{}') AS recipe_toppings
+             FROM menu_items m ORDER BY m.category, m.name;`,
+            [MILK.recipeIngredients, SWEETENER.recipeIngredients]
         );
         res.json({ menuItems: rows });
     } catch (error) {
@@ -528,11 +540,12 @@ function parseToppingNames(toppings) {
 app.get('/api/kitchen/orders', ...requireRoles('manager', 'kitchen'), async (req, res) => {
     try {
         const sizeColumn = await hasSizeColumn(pool) ? 'oi.size' : 'NULL';
+        const optionsColumn = await hasColumn(pool, 'order_items', 'options') ? 'oi.options' : 'NULL';
         const { rows } = await pool.query(
             `SELECT o.order_id, o.kitchen_status AS status,
                     GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - o.order_time))))::int AS age_seconds,
                     o.is_paid, o.payment_type,
-                    oi.quantity, m.name, m.category, oi.sugar_level, oi.ice_level, oi.toppings, oi.notes, ${sizeColumn} AS size
+                    oi.quantity, m.name, m.category, oi.sugar_level, oi.ice_level, oi.toppings, oi.notes, ${sizeColumn} AS size, ${optionsColumn} AS options
              FROM orders o
              JOIN order_items oi ON oi.order_id = o.order_id
              JOIN menu_items m ON m.menu_item_id = oi.menu_item_id
@@ -558,6 +571,7 @@ app.get('/api/kitchen/orders', ...requireRoles('manager', 'kitchen'), async (req
                 sugar_level: row.sugar_level,
                 ice_level: row.ice_level,
                 size: row.size,
+                options: row.options || {},
                 toppings: parseToppingNames(row.toppings),
                 notes: row.notes
             });

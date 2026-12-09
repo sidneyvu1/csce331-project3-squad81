@@ -2593,3 +2593,190 @@ body:has(.read-aloud-kiosk) .global-language-trigger { height: 36px; min-width: 
   /* Popular row: fit as many as there is room for (wrapping to a second row) instead of breaking words mid-word */
   .pos-popular-row { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   .pos-popular-item span { overflow-wrap: normal; word-break: normal; hyphens: auto; }
+
+
+  /* Kiosk menu search */
+  .menu-search { position: relative; display: flex; align-items: center; margin: 4px 0 18px; }
+  .menu-search svg { position: absolute; left: 16px; width: 20px; height: 20px; fill: none; stroke: var(--color-muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+  .menu-search input { box-sizing: border-box; width: 100%; min-height: 52px; padding: 10px 52px 10px 48px; border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface-soft); color: var(--color-ink); font: inherit; font-size: calc((17px) * var(--content-text-scale, 1)); }
+  .menu-search input::placeholder { color: var(--color-muted); opacity: .8; }
+  .menu-search input:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; background: var(--color-surface); }
+  .menu-search input::-webkit-search-cancel-button { display: none; }
+  .menu-search-clear { position: absolute; right: 6px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--color-muted); font-size: 24px; line-height: 1; cursor: pointer; }
+  .menu-search-clear:hover { background: var(--color-surface-hover); color: var(--color-ink); }
+  .menu-search-clear:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 1px; }
+
+
+/* Kiosk zoom control in the accessibility strip */
+.kiosk-zoom { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-left: 4px; padding-left: 12px; border-left: 1px solid var(--color-border); }
+.kiosk-zoom-label { margin-right: 4px; color: var(--color-ink); font-size: calc((13px) * var(--content-text-scale, 1)); font-weight: 700; }
+.read-aloud-controls .kiosk-zoom button { justify-content: center; min-width: 36px; padding: 4px 8px; font-size: calc((16px) * var(--content-text-scale, 1)); font-weight: 700; }
+.read-aloud-controls .kiosk-zoom .kiosk-zoom-value { min-width: 64px; font-size: calc((14px) * var(--content-text-scale, 1)); font-variant-numeric: tabular-nums; }
+.read-aloud-controls .kiosk-zoom .kiosk-zoom-value:disabled { opacity: 1; cursor: default; }
+
+/* CSS zoom also scales 100vh/100vw, so divide them by the zoom level to keep the kiosk fitting the window. */
+@media (min-width: 1001px) {
+  html[data-kiosk-zoom]:not([data-kiosk-zoom-scroll]) body:not([data-text-size="large"]) .read-aloud-kiosk { height: calc(100dvh / var(--kiosk-zoom)); }
+}
+html[data-kiosk-zoom] .kiosk-welcome { min-height: calc(100vh / var(--kiosk-zoom)); }
+html[data-kiosk-zoom] .kiosk-welcome-panel { min-height: min(720px, calc(100vh / var(--kiosk-zoom) - 128px)); }
+@media (max-width: 1000px) {
+  html[data-kiosk-zoom] .customer-page { min-height: calc(100vh / var(--kiosk-zoom)); }
+}
+html[data-kiosk-zoom] .assistant-panel { width: min(380px, calc(100vw / var(--kiosk-zoom) - 32px)); height: min(560px, calc(100vh / var(--kiosk-zoom) - 48px)); }
+html[data-kiosk-zoom] dialog.order-review-dialog { width: min(720px, calc(100vw / var(--kiosk-zoom) - 32px)); max-height: calc(100vh / var(--kiosk-zoom) - 48px); }
+html[data-kiosk-zoom] dialog.menu-item-modal { max-height: calc(100vh / var(--kiosk-zoom) - 48px); }
+
+@media (max-width: 700px) {
+  .kiosk-zoom { margin-left: 0; padding-left: 8px; }
+  .kiosk-zoom-label { display: none; }
+  .read-aloud-controls .kiosk-zoom .kiosk-zoom-value { min-width: 52px; }
+}
+
+/* When zoomed, the screen is effectively narrower: give the menu more room by narrowing the cart column. */
+@media (min-width: 1001px) {
+  html[data-kiosk-zoom] .customer-page .customer-workspace { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 16px; }
+}
+
+/* The menu adapts to its own width (not the window's), so it stays usable when zoomed or squeezed:
+   categories become a scrolling row of chips above a single column of cards. */
+.customer-page .cashier-menu { container-type: inline-size; container-name: kiosk-menu; }
+@container kiosk-menu (max-width: 620px) {
+  .customer-page .cashier-menu-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px; }
+  .customer-page .menu-categories { flex-direction: row; overflow-x: auto; overflow-y: hidden; max-height: none; padding: 2px 2px 6px; }
+  .customer-page .menu-categories .menu-category { flex: 0 0 auto; min-height: 48px; white-space: nowrap; }
+  .customer-page .menu-item-grid { grid-template-columns: minmax(0, 1fr); }
+  .customer-page .menu-item-card { min-height: 112px; }
+}
+
+/* 150% and up: a normal scrolling page, with the order panel sticking beside the menu. */
+@media (min-width: 1001px) {
+  html[data-kiosk-zoom-scroll] .read-aloud-kiosk { height: auto; min-height: calc(100vh / var(--kiosk-zoom)); }
+  html[data-kiosk-zoom-scroll] .read-aloud-kiosk > :not(.read-aloud-controls) { flex: none; min-height: auto; }
+  html[data-kiosk-zoom-scroll] .read-aloud-kiosk .customer-page { flex: none; height: auto; overflow: visible; }
+  html[data-kiosk-zoom-scroll] .customer-page .customer-page-content:not(.is-checkout-step) { overflow: visible; }
+  html[data-kiosk-zoom-scroll] .customer-page .customer-workspace { align-items: start; min-height: 0; }
+  html[data-kiosk-zoom-scroll] .customer-page .cashier-menu,
+  html[data-kiosk-zoom-scroll] .customer-page .cashier-menu-layout,
+  html[data-kiosk-zoom-scroll] .customer-page .menu-item-grid { min-height: auto; overflow: visible; }
+  html[data-kiosk-zoom-scroll] .customer-page .customer-workspace > .cashier-cart { position: sticky; top: 16px; max-height: calc(100vh / var(--kiosk-zoom) - 32px); }
+}
+/* 150% and up: a compact accessibility strip (icon buttons, no label or hint) so it still fits. */
+html[data-kiosk-zoom-scroll] .read-aloud-label,
+html[data-kiosk-zoom-scroll] .kiosk-zoom-label,
+html[data-kiosk-zoom-scroll] .read-aloud-text,
+html[data-kiosk-zoom-scroll] .read-aloud-state { display: none; }
+html[data-kiosk-zoom-scroll] .read-aloud-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html[data-kiosk-zoom-scroll] .read-aloud-controls button:not(.read-aloud-toggle):not(.kiosk-zoom-value) { justify-content: center; width: 40px; padding: 0; }
+html[data-kiosk-zoom-scroll] .read-aloud-controls { padding-right: 150px; }
+html[data-kiosk-zoom-scroll] .global-language-trigger { min-width: 72px; }
+/* Keep the accessibility strip (and its Zoom out button) in reach while a zoomed page scrolls. */
+html[data-kiosk-zoom-scroll] .read-aloud-controls { position: sticky; top: 0; z-index: 30; }
+/* Phones already have pinch-to-zoom, and the strip has no room for the control. */
+@media (max-width: 700px) { .kiosk-zoom { display: none; } }
+
+/* ================================================================ Kiosk accessibility options */
+.a11y-options { position: relative; flex: none; }
+.read-aloud-controls .a11y-options-trigger { position: relative; }
+.a11y-options-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--color-primary); color: #fff; font-size: 11px; font-weight: 800; }
+.a11y-options-trigger[aria-expanded="true"] { border-color: var(--color-primary); background: var(--color-surface-hover); }
+.a11y-options-panel { position: absolute; top: calc(100% + 10px); left: 0; z-index: 1100; box-sizing: border-box; width: min(360px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--color-border-strong); border-radius: 14px; background: var(--color-surface); color: var(--color-ink); box-shadow: 0 14px 34px rgba(70, 45, 36, .22); white-space: normal; }
+.a11y-options-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.a11y-options-header h2 { margin: 0; font-size: calc((17px) * var(--heading-text-scale, 1)); }
+.read-aloud-controls .a11y-options-close { justify-content: center; width: 36px; padding: 0; border: 0; background: transparent; font-size: 22px; }
+.a11y-options-panel ul { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.read-aloud-controls .a11y-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; border-radius: 10px; text-align: left; white-space: normal; font-weight: 400; }
+.a11y-switch-text { display: grid; gap: 2px; }
+.a11y-switch-text strong { font-size: calc((15px) * var(--content-text-scale, 1)); }
+.a11y-switch-text span { color: var(--color-muted); font-size: calc((13px) * var(--content-text-scale, 1)); }
+.a11y-switch { position: relative; width: 40px; height: 22px; flex: none; border-radius: 999px; background: var(--color-border-strong); transition: background .15s; }
+.a11y-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.a11y-switch-row[aria-checked="true"] { border-color: var(--color-primary); background: var(--color-surface-hover); }
+.a11y-switch-row[aria-checked="true"] .a11y-switch { background: var(--color-primary); }
+.a11y-switch-row[aria-checked="true"] .a11y-switch::after { transform: translateX(18px); }
+.read-aloud-controls .a11y-options-reset { width: 100%; justify-content: center; }
+
+/* The strip has more controls now: drop the label and hint, then button text, as space runs out. */
+@media (max-width: 1360px) {
+  .read-aloud-label { display: none; }
+}
+@media (max-width: 1180px) {
+  .read-aloud-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .read-aloud-text, .kiosk-zoom-label { display: none; }
+  .read-aloud-controls button:not(.read-aloud-toggle):not(.kiosk-zoom-value):not(.a11y-switch-row):not(.a11y-options-reset):not(.a11y-options-close) { justify-content: center; min-width: 40px; padding: 0 10px; }
+}
+@media (max-width: 700px) {
+  .a11y-options-panel { position: fixed; top: 56px; left: 12px; right: 12px; width: auto; }
+}
+
+/* "Are you still there?" */
+dialog.idle-warning { box-sizing: border-box; width: min(520px, calc(100vw - 32px)); margin: auto; padding: 28px; border: 0; border-radius: 18px; background: var(--color-surface); color: var(--color-ink); text-align: center; }
+dialog.idle-warning::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.idle-warning h2 { margin: 0 0 10px; font-size: calc((28px) * var(--heading-text-scale, 1)); }
+dialog.idle-warning p { margin: 0 0 22px; line-height: 1.5; font-size: calc((17px) * var(--content-text-scale, 1)); }
+dialog.idle-warning strong { font-size: 1.3em; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.idle-warning-actions { display: grid; gap: 10px; }
+.idle-warning-actions .submit-order-button, .idle-warning-actions .kiosk-secondary-button { width: 100%; margin: 0; min-height: 52px; }
+
+/* ================================================================ Accessibility modes (set on <html>) */
+/* High contrast: black on white, yellow highlights, strong outlines. */
+html[data-a11y-contrast] {
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-soft: #ffffff;
+  --color-surface-hover: #ffe94d;
+  --color-ink: #000000;
+  --color-muted: #000000;
+  --color-border: #000000;
+  --color-border-strong: #000000;
+  --color-disabled: #595959;
+  --color-primary: #000000;
+  --color-primary-hover: #000000;
+  --color-accent: #000000;
+  --color-accent-hover: #000000;
+  --color-focus: #ffbf00;
+}
+html[data-a11y-contrast] body { background: #fff; color: #000; }
+html[data-a11y-contrast] :is(.menu-item-card, .menu-category, .cart-item, .cashier-cart, .cashier-menu, .kiosk-checkout, .menu-search input, .drink-adjustment-option, .topping-option, .read-aloud-controls button) { border-width: 2px; }
+html[data-a11y-contrast] :is(.menu-category.is-selected, .drink-adjustment-option.is-selected, .topping-option.is-selected) { background: #000; color: #fff; }
+html[data-a11y-contrast] :is(.menu-category.is-selected, .drink-adjustment-option.is-selected) * { color: #fff; }
+html[data-a11y-contrast] .menu-error { color: #b00000; font-weight: 700; }
+html[data-a11y-contrast] :focus-visible { outline: 4px solid #000 !important; outline-offset: 3px !important; box-shadow: 0 0 0 7px #ffbf00 !important; }
+html[data-a11y-contrast] a { text-decoration: underline; }
+html[data-a11y-contrast] .submit-order-button:disabled { background: #595959; color: #fff; opacity: 1; }
+
+/* Reduce motion: no animations, transitions or smooth scrolling. */
+html[data-a11y-reduce-motion] *, html[data-a11y-reduce-motion] *::before, html[data-a11y-reduce-motion] *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Easy-read font: a plain, open typeface with wider spacing. */
+html[data-a11y-readable-font] body { font-family: Verdana, Tahoma, 'Segoe UI', Arial, sans-serif !important; letter-spacing: .03em; word-spacing: .1em; }
+html[data-a11y-readable-font] :is(p, li, dd, .menu-item-name, .cart-item-details) { line-height: 1.6; }
+
+/* Bigger buttons: larger tap targets and fewer, larger cards. */
+html[data-a11y-big-targets] .customer-page :is(button, .menu-category) { min-height: 56px; }
+html[data-a11y-big-targets] .customer-page .menu-item-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 20px; }
+html[data-a11y-big-targets] .customer-page .menu-item-card { min-height: 170px; }
+html[data-a11y-big-targets] .cart-quantity-control button,
+html[data-a11y-big-targets] .cart-item-remove { width: 52px; height: 52px; }
+html[data-a11y-big-targets] .drink-adjustment-option,
+html[data-a11y-big-targets] .topping-option { min-height: 60px; }
+html[data-a11y-big-targets] .read-aloud-controls button { min-height: 44px; }
+/* Phones: the Read aloud toggle shrinks to its switch (its name stays available to screen readers) so every control fits. */
+@media (max-width: 700px) {
+  .read-aloud-toggle-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .read-aloud-controls .read-aloud-toggle { padding: 4px 10px; }
+}
+
+  /* Leave clear space between the last subtotal row and the pinned footer, so its shadow never sits on the Tax line. */
+  .cart-subtotals { margin-bottom: 18px; }
+  .cart-footer { box-shadow: 0 -8px 10px -10px rgba(70, 45, 36, .35); }
+
+
+  /* Milk choices and the four ice levels fit in two rows */
+  .milk-options, .ice-choice-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 560px) { .ice-choice-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

@@ -1,0 +1,90 @@
+{
+  "maxToppings": 6,
+  "milk": {
+    "label": "Milk",
+    "default": "As made",
+    "choices": [
+      { "value": "As made", "priceCents": 0 },
+      { "value": "Fresh milk", "priceCents": 0, "inventory": "Fresh Milk" },
+      { "value": "Oat milk", "priceCents": 50, "inventory": "Oat Milk" },
+      { "value": "Coconut milk", "priceCents": 50, "inventory": "Coconut Milk" }
+    ],
+    "recipeIngredients": ["Fresh Milk", "Non-Dairy Creamer", "Oat Milk", "Coconut Milk"]
+  },
+  "sweetener": {
+    "label": "Sweetener",
+    "default": "Cane sugar",
+    "choices": [
+      { "value": "Cane sugar", "priceCents": 0, "inventory": "Cane Sugar Syrup" },
+      { "value": "Honey", "priceCents": 0, "inventory": "Honey" },
+      { "value": "Brown sugar", "priceCents": 0, "inventory": "Brown Sugar Syrup" }
+    ],
+    "recipeIngredients": ["Cane Sugar Syrup", "Honey", "Brown Sugar Syrup"]
+  },
+  "food": [
+    {
+      "match": "mochi",
+      "groups": [
+        { "key": "flavor", "label": "Flavor", "default": "Assorted", "choices": [
+          { "value": "Assorted", "priceCents": 0 },
+          { "value": "Strawberry", "priceCents": 0 },
+          { "value": "Matcha", "priceCents": 0 },
+          { "value": "Mango", "priceCents": 0 }
+        ] }
+      ]
+    },
+    {
+      "match": "popper",
+      "groups": [
+        { "key": "portion", "label": "Portion", "default": "6 pieces", "choices": [
+          { "value": "6 pieces", "priceCents": 0 },
+          { "value": "10 pieces", "priceCents": 250 }
+        ] },
+        { "key": "sauce", "label": "Dipping sauce", "default": "Sweet chili", "choices": [
+          { "value": "Sweet chili", "priceCents": 0 },
+          { "value": "Spicy mayo", "priceCents": 0 },
+          { "value": "Honey mustard", "priceCents": 0 },
+          { "value": "No sauce", "priceCents": 0 }
+        ] }
+      ]
+    },
+    {
+      "match": "spring roll",
+      "groups": [
+        { "key": "portion", "label": "Portion", "default": "2 rolls", "choices": [
+          { "value": "2 rolls", "priceCents": 0 },
+          { "value": "4 rolls", "priceCents": 225 }
+        ] },
+        { "key": "sauce", "label": "Dipping sauce", "default": "Sweet chili", "choices": [
+          { "value": "Sweet chili", "priceCents": 0 },
+          { "value": "Soy", "priceCents": 0 },
+          { "value": "No sauce", "priceCents": 0 }
+        ] }
+      ]
+    },
+    {
+      "match": "fries",
+      "groups": [
+        { "key": "portion", "label": "Size", "default": "Regular", "choices": [
+          { "value": "Regular", "priceCents": 0 },
+          { "value": "Large", "priceCents": 150 }
+        ] },
+        { "key": "seasoning", "label": "Seasoning", "default": "Plain", "choices": [
+          { "value": "Plain", "priceCents": 0 },
+          { "value": "Sea salt", "priceCents": 0 },
+          { "value": "Spicy", "priceCents": 0 }
+        ] }
+      ]
+    },
+    {
+      "match": "waffle",
+      "groups": [
+        { "key": "addon", "label": "Add-on", "default": "None", "choices": [
+          { "value": "None", "priceCents": 0 },
+          { "value": "Chocolate drizzle", "priceCents": 75 },
+          { "value": "Vanilla ice cream", "priceCents": 150 }
+        ] }
+      ]
+    }
+  ]
+}

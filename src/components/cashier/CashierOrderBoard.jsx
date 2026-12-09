@@ -4,9 +4,12 @@ import CartPanel from './CartPanel';
 import { isBlendedDrink, isPlainDrink, plainCartItem } from '../plainDrinks';
 import { CAFFEINATED_CATEGORY, getMenuCategories, isCoffeeDrink } from './menuCategories';
 import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
+import FoodOptionsModal from '../FoodOptionsModal';
+import { CANNOT_DOUBLE, MAX_TOPPINGS, MILK, SWEETENER, choicePriceCents, foodGroupsFor, includedToppings, isFruitDrink, priceLabel } from '../menuOptions';
 
 const SUGAR_LEVELS = ['120%', '100%', '70%', '50%', '30%', '0%'];
 const ICE_LEVELS = [
+  { value: 'Extra', label: 'Extra ice' },
   { value: 'Regular', label: 'Regular ice' },
   { value: 'Less', label: 'Less ice' },
   { value: 'No Ice', label: 'No ice' }
@@ -45,7 +48,12 @@ export default function CashierOrderBoard({
   const [hot, setHot] = useState(false);
   // Blended drinks are always cold with regular ice; a hot drink is recorded as the ice level 'Hot' (no ice).
   const blended = Boolean(selectedItem && isBlendedDrink(selectedItem));
-  const iceLevel = blended ? 'Regular' : hot ? 'Hot' : coldIceLevel;
+  // Fruit drinks, lemonades and coolers are only served cold.
+  const coldOnly = blended || Boolean(selectedItem && isFruitDrink(selectedItem));
+  const iceLevel = blended ? 'Regular' : hot && !coldOnly ? 'Hot' : coldIceLevel;
+  const [milk, setMilk] = useState(MILK.default);
+  const [sweetener, setSweetener] = useState(SWEETENER.default);
+  const [foodItem, setFoodItem] = useState(null);
   const [selectedToppingIds, setSelectedToppingIds] = useState([]);
   const [notes, setNotes] = useState('');
   const [columns, setColumns] = useState(posColumns);
@@ -80,13 +88,24 @@ export default function CashierOrderBoard({
     .map((id) => toppings.find((topping) => topping.inventory_id === id))
     .filter(Boolean);
   const toppingTotalCents = selectedToppingItems.reduce((total, topping) => total + (topping.price_cents ?? 0), 0);
-  const unitPriceCents = selectedItem ? Math.round(Number(selectedItem.price) * 100) + sizePriceCents(size) + toppingTotalCents : 0;
+  // Milk and sweetener only apply to drinks whose recipe has them; no sweetener to change at 0% sugar.
+  const milkApplies = Boolean(selectedItem?.has_milk);
+  const sweetenerApplies = Boolean(selectedItem?.has_sweetener);
+  const sweetenerOff = sugarLevel === '0%';
+  const drinkOptions = {
+    ...(milkApplies && milk !== MILK.default && { milk }),
+    ...(sweetenerApplies && !sweetenerOff && sweetener !== SWEETENER.default && { sweetener })
+  };
+  const optionsCents = (drinkOptions.milk ? choicePriceCents(MILK, drinkOptions.milk) : 0) + (drinkOptions.sweetener ? choicePriceCents(SWEETENER, drinkOptions.sweetener) : 0);
+  const included = includedToppings(selectedItem);
+  const unitPriceCents = selectedItem ? Math.round(Number(selectedItem.price) * 100) + sizePriceCents(size) + optionsCents + toppingTotalCents : 0;
 
   function selectItem(item) {
     // Plain drinks such as water have nothing to adjust, so they go straight to the cart.
     if (isPlainDrink(item)) {
       setSelectedItem(null);
-      onAddToCart(plainCartItem(item));
+      if (foodGroupsFor(item).length > 0) setFoodItem(item);
+      else onAddToCart(plainCartItem(item));
       return;
     }
     setSelectedItem(item);
@@ -114,6 +133,7 @@ export default function CashierOrderBoard({
       })),
       size,
       sugar_level: sugarLevel,
+      ...(Object.keys(drinkOptions).length > 0 && { options: drinkOptions }),
       ice_level: iceLevel,
       notes: notes.trim()
     });
@@ -122,6 +142,8 @@ export default function CashierOrderBoard({
     setSugarLevel('100%');
     setColdIceLevel('Regular');
     setHot(false);
+    setMilk(MILK.default);
+    setSweetener(SWEETENER.default);
     setSelectedToppingIds([]);
     setNotes('');
   }
@@ -193,14 +215,38 @@ export default function CashierOrderBoard({
                     type="radio"
                     name="pos-temperature"
                     checked={(iceLevel === 'Hot') === isHot}
-                    disabled={blended && isHot}
+                    disabled={coldOnly && isHot}
                     onChange={() => setHot(isHot)}
                   />
                   <span>{isHot ? 'Hot' : 'Cold'}</span>
                 </label>
               ))}
             </fieldset>
+            {milkApplies && (
+              <fieldset className="pos-adjustment-group">
+                <legend>{MILK.label}</legend>
+                {MILK.choices.map((choice) => (
+                  <label className={`pos-chip${milk === choice.value ? ' is-selected' : ''}`} key={choice.value}>
+                    <input type="radio" name="pos-milk" checked={milk === choice.value} onChange={() => setMilk(choice.value)} />
+                    <span>{choice.value}{priceLabel(choice.priceCents)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {sweetenerApplies && (
+              <fieldset className="pos-adjustment-group">
+                <legend>{SWEETENER.label}</legend>
+                {SWEETENER.choices.map((choice) => (
+                  <label className={`pos-chip${!sweetenerOff && sweetener === choice.value ? ' is-selected' : ''}`} key={choice.value}>
+                    <input type="radio" name="pos-sweetener" checked={!sweetenerOff && sweetener === choice.value} disabled={sweetenerOff} onChange={() => setSweetener(choice.value)} />
+                    <span>{choice.value}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
             {blended && <p className="blended-note pos-blended-note" role="note">Blended drinks are always served cold with regular ice.</p>}
+            {!blended && coldOnly && <p className="blended-note pos-blended-note" role="note">Fruit drinks, lemonades and coolers are only served cold.</p>}
+            {sweetenerApplies && sweetenerOff && <p className="blended-note pos-blended-note" role="note">No sugar was chosen, so there is no sweetener to change.</p>}
             {iceLevel !== 'Hot' && <fieldset className="pos-adjustment-group">
               <legend>Ice</legend>
               {ICE_LEVELS.map(({ value, label }) => (
@@ -298,21 +344,25 @@ export default function CashierOrderBoard({
                 const outOfStock = Number(topping.quantity_on_hand) <= 0;
                 const priceUnavailable = !Number.isInteger(topping.price_cents);
                 const isOn = selectedToppingIds.includes(topping.inventory_id);
+                // Toppings the drink already comes with: cheese foam cannot be doubled; others are "Extra".
+                const comesWith = included.has(topping.name);
+                const blockedDouble = comesWith && CANNOT_DOUBLE.has(topping.name);
+                const atLimit = !isOn && selectedToppingIds.length >= MAX_TOPPINGS;
                 const unavailable = outOfStock || priceUnavailable;
                 return (
                   <li key={topping.inventory_id}>
                     <button
                       className={`pos-addon${isOn ? ' is-selected' : ''}`}
                       type="button"
-                      disabled={unavailable || plainBrowsing}
+                      disabled={unavailable || plainBrowsing || blockedDouble || atLimit}
                       aria-pressed={isOn}
                       onClick={() => toggleTopping(topping.inventory_id)}
                     >
                       <span className="pos-addon-toggle" aria-hidden="true">{isOn ? '−' : '+'}</span>
                       <span className="pos-addon-name">
-                        {topping.name}
+                        {comesWith && !blockedDouble ? `Extra ${topping.name}` : topping.name}
                         <span className="pos-addon-meta">
-                          {priceUnavailable ? 'Unavailable' : outOfStock ? 'Out of stock' : `+${formatPrice(topping.price_cents)}`}
+                          {blockedDouble ? 'Already included' : priceUnavailable ? 'Unavailable' : outOfStock ? 'Out of stock' : `+${formatPrice(topping.price_cents)}`}
                         </span>
                       </span>
                     </button>
@@ -349,7 +399,7 @@ export default function CashierOrderBoard({
               />
               <div className="pos-preview-details">
                 <h2>{selectedItem.name}</h2>
-                <p>{size} · {iceLevel === 'Hot' ? 'hot' : 'cold'} · {sugarLevel} sugar{iceLevel !== 'Hot' && ` · ${ICE_LEVELS.find((level) => level.value === iceLevel).label.toLowerCase()}`}</p>
+                <p>{size} · {iceLevel === 'Hot' ? 'hot' : 'cold'} · {sugarLevel} sugar{iceLevel !== 'Hot' && ` · ${ICE_LEVELS.find((level) => level.value === iceLevel).label.toLowerCase()}`}{Object.values(drinkOptions).map((value) => ` · ${value.toLowerCase()}`).join('')}</p>
                 {selectedToppingItems.length > 0 && (
                   <p>{selectedToppingItems.map((topping) => topping.name).join(', ')}</p>
                 )}
@@ -378,6 +428,14 @@ export default function CashierOrderBoard({
 
         <CartPanel {...cartProps} submitLabel="Done" />
       </div>
+      {foodItem && (
+        <FoodOptionsModal
+          item={foodItem}
+          showPicture={false}
+          onClose={() => setFoodItem(null)}
+          onAddToCart={(cartItem) => { onAddToCart(cartItem); setFoodItem(null); }}
+        />
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { describeOptions } from '../menuOptions';
 
 const NEXT_ACTION = {
   pending: { label: 'Start Preparing', status: 'preparing' },
@@ -66,6 +67,9 @@ export default function OrderTicket({ order, busy, onUpdateStatus, onMarkPaid })
                 : <div><dt>Ice</dt><dd>{item.ice_level}</dd></div>}
             </>
           )}
+          {describeOptions(item.options).map(([label, value]) => (
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
           {item.toppings.length > 0 && (
             <div><dt>Toppings</dt><dd>{item.toppings.join(', ')}</dd></div>
           )}

@@ -4,7 +4,7 @@ function getDrinkPalette(name) {
   const normalizedName = name.toLowerCase();
 
   if (normalizedName === 'water' || normalizedName.endsWith(' water')) return { color: '#cfe8f5' };
-  if (normalizedName.includes('earl grey')) return { color: '#b98a5e' };
+  if (normalizedName.includes('earl grey') && !normalizedName.includes('berry')) return { color: '#b98a5e' };
   if (normalizedName.includes('strawberry') && normalizedName.includes('matcha')) {
     return { top: '#789b59', bottom: '#df7374' };
   }
@@ -14,6 +14,7 @@ function getDrinkPalette(name) {
   if (normalizedName.includes('lychee')) return { color: '#d9a8c9' };
   if (normalizedName.includes('watermelon')) return { color: '#72a96c' };
   if (normalizedName.includes('blueberry')) return { color: '#7786c0' };
+  if (normalizedName.includes('berry')) return { color: '#a8506f' };
   if (normalizedName.includes('grapefruit')) return { color: '#e87943' };
   if (normalizedName.includes('grape') || normalizedName.includes('taro')) return { color: '#9875b5' };
   if (normalizedName.includes('passion') || normalizedName.includes('lemon')) return { color: '#d8b63e' };

@@ -1,6 +1,6 @@
 const SUGAR_LEVELS = new Set(['120%', '100%', '70%', '50%', '30%', '0%']);
 // 'Hot' means the drink is served hot with no ice. It lives in the ice level so no schema change is needed.
-const ICE_LEVELS = new Set(['Regular', 'Less', 'No Ice', 'Hot']);
+const ICE_LEVELS = new Set(['Extra', 'Regular', 'Less', 'No Ice', 'Hot']);
 // Drink sizes: price change in cents relative to the menu price (Medium).
 const SIZE_PRICE_CENTS = { Small: -50, Medium: 0, Large: 75 };
 const DEFAULT_SIZE = 'Medium';
@@ -26,10 +26,11 @@ const TAX_RATE = 0.0825;
 const POINTS_PER_DOLLAR = 1;
 const REDEEM_POINTS = 100;
 const { toppingPriceCents } = require('./toppingPrices');
+const { MILK, SWEETENER, MAX_TOPPINGS, DRINK_OPTION_KEYS, foodGroupsFor, isFruitDrink, findChoice, recipeUses } = require('./menuRules');
 
 // The price from the menu, size and toppings, before any manual change by staff.
 function listPriceCents(item, menuPrices, inventoryById) {
-    return menuPrices.get(item.menuItemId) + SIZE_PRICE_CENTS[item.size ?? DEFAULT_SIZE] + item.toppings.reduce((total, id) => {
+    return menuPrices.get(item.menuItemId) + SIZE_PRICE_CENTS[item.size ?? DEFAULT_SIZE] + (item.optionsPriceCents ?? 0) + item.toppings.reduce((total, id) => {
         const price = toppingPriceCents(inventoryById.get(id).item_name);
         if (price === null) throw new OrderRequestError('A selected topping is not currently available for purchase.');
         return total + price;
@@ -94,6 +95,15 @@ function resolvePayment(payment, totalCents) {
         : { paymentType: 'Counter', isPaid: false };
 }
 
+// Extra choices arrive as { key: "value" }: a few short text values, nothing nested.
+function validOptionsShape(options) {
+    if (!options || typeof options !== 'object' || Array.isArray(options)) return false;
+    const entries = Object.entries(options);
+    return entries.length <= 6 && entries.every(([key, value]) => (
+        /^[a-z]{1,20}$/.test(key) && typeof value === 'string' && value.length > 0 && value.length <= 40
+    ));
+}
+
 function validateOrderItems(items, allowPriceOverride = false) {
     if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
         throw new OrderRequestError('An order must contain between 1 and 100 items.');
@@ -115,6 +125,7 @@ function validateOrderItems(items, allowPriceOverride = false) {
             (item.sugar_level !== undefined && !SUGAR_LEVELS.has(item.sugar_level)) ||
             (item.ice_level !== undefined && !ICE_LEVELS.has(item.ice_level)) ||
             (item.size !== undefined && !Object.hasOwn(SIZE_PRICE_CENTS, item.size)) ||
+            (item.options !== undefined && !validOptionsShape(item.options)) ||
             (item.notes !== undefined && typeof item.notes !== 'string') ||
             (item.toppings !== undefined && (
                 !Array.isArray(item.toppings) ||
@@ -139,6 +150,7 @@ function validateOrderItems(items, allowPriceOverride = false) {
             menuItemId: item.menu_item_id,
             quantity: item.quantity,
             priceOverrideCents,
+            options: item.options || {},
             customized: item.size !== undefined || item.sugar_level !== undefined || item.ice_level !== undefined
                 || (Array.isArray(item.toppings) && item.toppings.length > 0)
                 || (typeof item.notes === 'string' && item.notes.trim() !== ''),
@@ -151,7 +163,7 @@ function validateOrderItems(items, allowPriceOverride = false) {
     });
 }
 
-async function loadMenuPrices(client, items) {
+async function loadMenu(client, items) {
     const menuItemIds = [...new Set(items.map((item) => item.menuItemId))];
     const { rows } = await client.query(
         'SELECT menu_item_id, name, category, price FROM menu_items WHERE menu_item_id = ANY($1::int[]);',
@@ -165,50 +177,129 @@ async function loadMenuPrices(client, items) {
         throw new OrderRequestError('The order contains a menu item that does not exist.');
     }
 
-    // Plain drinks such as water are served as they are; record them with no sugar.
-    const plainNames = new Map(rows.filter((row) => isPlainCategory(row.category)).map((row) => [row.menu_item_id, row.name]));
-    const blendedNames = new Map(rows.filter((row) => isBlendedItem(row.name, row.category)).map((row) => [row.menu_item_id, row.name]));
-    for (const item of items) {
-        if (blendedNames.has(item.menuItemId) && item.iceLevel !== 'Regular') {
-            throw new OrderRequestError(`${blendedNames.get(item.menuItemId)} is blended, so it is always served cold with regular ice.`);
-        }
-        if (!plainNames.has(item.menuItemId)) continue;
-        if (item.customized) throw new OrderRequestError(`${plainNames.get(item.menuItemId)} cannot be customized.`);
-        item.sugarLevel = '0%';
-    }
-
-    return menuPrices;
+    return { menuPrices, menuById: new Map(rows.map((row) => [row.menu_item_id, row])) };
 }
 
-async function loadAndLockInventory(client, items) {
-    const menuQuantities = new Map();
-    const inventoryRequirements = new Map();
+// Recipes, with ingredient names so milk and sweetener can be swapped and included toppings recognised.
+async function loadRecipes(client, items) {
+    const menuItemIds = [...new Set(items.map((item) => item.menuItemId))];
+    const { rows } = await client.query(
+        'SELECT inventory_id, menu_item_id, servings_used, (SELECT item_name FROM inventory i WHERE i.inventory_id = menu_item_ingredients.inventory_id) AS item_name FROM menu_item_ingredients WHERE menu_item_id = ANY($1::int[]);',
+        [menuItemIds]
+    );
+    const recipesByMenu = new Map();
+    for (const row of rows) {
+        if (!recipesByMenu.has(row.menu_item_id)) recipesByMenu.set(row.menu_item_id, []);
+        recipesByMenu.get(row.menu_item_id).push(row);
+    }
+    return recipesByMenu;
+}
 
+// Checks every item's choices against what its menu item allows, works out option prices,
+// and notes which recipe ingredients to swap (for example oat milk instead of creamer).
+async function applyMenuRules(client, items, menuById, recipesByMenu) {
+    const substitutes = new Set();
     for (const item of items) {
-        menuQuantities.set(
-            item.menuItemId,
-            (menuQuantities.get(item.menuItemId) || 0) + item.quantity * SIZE_INGREDIENT_FACTOR[item.size ?? DEFAULT_SIZE]
-        );
-        for (const toppingId of item.toppings) {
-            inventoryRequirements.set(
-                toppingId,
-                (inventoryRequirements.get(toppingId) || 0) + item.quantity
-            );
+        const { name, category } = menuById.get(item.menuItemId);
+        const recipeNames = new Set((recipesByMenu.get(item.menuItemId) || []).map((row) => row.item_name).filter(Boolean));
+        const options = item.options;
+        item.recipeNames = recipeNames;
+        item.optionsPriceCents = 0;
+        item.resolvedOptions = {};
+
+        if (isPlainCategory(category)) {
+            // Water and food: no drink options. Food may have its own option groups (flavor, sauce, portion).
+            if (item.customized) throw new OrderRequestError(`${name} cannot be customized.`);
+            const groups = foodGroupsFor(name);
+            for (const key of Object.keys(options)) {
+                const group = groups.find((candidate) => candidate.key === key);
+                if (!group) throw new OrderRequestError(`${name} cannot be customized that way.`);
+                if (!findChoice(group, options[key])) throw new OrderRequestError(`Choose a valid ${group.label.toLowerCase()} for ${name}.`);
+            }
+            for (const group of groups) {
+                const choice = findChoice(group, options[group.key] ?? group.default);
+                item.resolvedOptions[group.key] = choice.value;
+                item.optionsPriceCents += choice.priceCents;
+            }
+            item.sugarLevel = '0%';
+            continue;
+        }
+
+        if (isBlendedItem(name, category) && item.iceLevel !== 'Regular') {
+            throw new OrderRequestError(`${name} is blended, so it is always served cold with regular ice.`);
+        }
+        if (isFruitDrink(name, category) && item.iceLevel === 'Hot') {
+            throw new OrderRequestError(`${name} is a fruit drink, so it is only served cold.`);
+        }
+        if (item.toppings.length > MAX_TOPPINGS) {
+            throw new OrderRequestError(`Choose up to ${MAX_TOPPINGS} toppings per drink.`);
+        }
+        for (const key of Object.keys(options)) {
+            if (!DRINK_OPTION_KEYS.has(key)) throw new OrderRequestError(`${name} cannot be customized that way.`);
+        }
+        if (options.milk !== undefined) {
+            if (!recipeUses(recipeNames, MILK)) throw new OrderRequestError(`${name} has no milk to change.`);
+            const choice = findChoice(MILK, options.milk);
+            if (!choice) throw new OrderRequestError('Choose a valid milk.');
+            if (choice.value !== MILK.default) {
+                item.resolvedOptions.milk = choice.value;
+                item.optionsPriceCents += choice.priceCents;
+                item.milkSubstitute = choice.inventory;
+                substitutes.add(choice.inventory);
+            }
+        }
+        if (options.sweetener !== undefined) {
+            if (!recipeUses(recipeNames, SWEETENER)) throw new OrderRequestError(`${name} has no sweetener to change.`);
+            const choice = findChoice(SWEETENER, options.sweetener);
+            if (!choice) throw new OrderRequestError('Choose a valid sweetener.');
+            if (choice.value !== SWEETENER.default) {
+                if (item.sugarLevel === '0%') throw new OrderRequestError('With no sugar, there is no sweetener to change.');
+                item.resolvedOptions.sweetener = choice.value;
+                item.optionsPriceCents += choice.priceCents;
+                item.sweetenerSubstitute = choice.inventory;
+                substitutes.add(choice.inventory);
+            }
         }
     }
 
-    const menuItemIds = [...menuQuantities.keys()];
-    const { rows: recipeRows } = await client.query(
-        'SELECT inventory_id, menu_item_id, servings_used FROM menu_item_ingredients WHERE menu_item_id = ANY($1::int[]);',
-        [menuItemIds]
-    );
+    if (substitutes.size > 0) {
+        const { rows } = await client.query('SELECT inventory_id, item_name FROM inventory WHERE item_name = ANY($1);', [[...substitutes]]);
+        const idByName = new Map(rows.map((row) => [row.item_name, row.inventory_id]));
+        for (const item of items) {
+            if (item.milkSubstitute) item.milkInventoryId = idByName.get(item.milkSubstitute);
+            if (item.sweetenerSubstitute) item.sweetenerInventoryId = idByName.get(item.sweetenerSubstitute);
+            if ((item.milkSubstitute && !item.milkInventoryId) || (item.sweetenerSubstitute && !item.sweetenerInventoryId)) {
+                throw new OrderRequestError('That ingredient is not available right now.', 409);
+            }
+        }
+    }
+}
 
-    for (const recipe of recipeRows) {
-        const quantityRequired = Number(recipe.servings_used) * menuQuantities.get(recipe.menu_item_id);
-        inventoryRequirements.set(
-            recipe.inventory_id,
-            (inventoryRequirements.get(recipe.inventory_id) || 0) + quantityRequired
-        );
+// Runs after toppings are loaded: a drink that already comes with cheese foam cannot add it again.
+function checkIncludedToppings(items, inventoryById, menuById) {
+    for (const item of items) {
+        for (const toppingId of item.toppings) {
+            const toppingName = inventoryById.get(toppingId)?.item_name;
+            if (toppingName && item.recipeNames?.has(toppingName) && toppingName.toLowerCase() === 'cheese foam') {
+                throw new OrderRequestError(`${menuById.get(item.menuItemId).name} already comes with cheese foam.`);
+            }
+        }
+    }
+}
+
+async function loadAndLockInventory(client, items, recipesByMenu) {
+    const inventoryRequirements = new Map();
+    const add = (inventoryId, quantity) => inventoryRequirements.set(inventoryId, (inventoryRequirements.get(inventoryId) || 0) + quantity);
+
+    for (const item of items) {
+        const factor = item.quantity * SIZE_INGREDIENT_FACTOR[item.size ?? DEFAULT_SIZE];
+        for (const recipe of recipesByMenu.get(item.menuItemId) || []) {
+            let inventoryId = recipe.inventory_id;
+            if (item.milkInventoryId && MILK.recipeIngredients.includes(recipe.item_name)) inventoryId = item.milkInventoryId;
+            if (item.sweetenerInventoryId && SWEETENER.recipeIngredients.includes(recipe.item_name)) inventoryId = item.sweetenerInventoryId;
+            add(inventoryId, Number(recipe.servings_used) * factor);
+        }
+        for (const toppingId of item.toppings) add(toppingId, item.quantity);
     }
 
     const inventoryIds = [...inventoryRequirements.keys()];
@@ -369,6 +460,8 @@ const hasSizeColumn = (db) => hasColumn(db, 'order_items', 'size');
 
 async function insertOrderItems(client, orderId, items, menuPrices, inventoryById) {
     const sizeColumn = await hasSizeColumn(client);
+    // order_items.options comes from migrations/008_order_item_options.sql.
+    const optionsColumn = await hasColumn(client, 'order_items', 'options');
     for (const item of items) {
         const toppingList = item.toppings.map((id) => {
             const topping = inventoryById.get(id);
@@ -381,19 +474,27 @@ async function insertOrderItems(client, orderId, items, menuPrices, inventoryByI
             const listed = listPriceCents(item, menuPrices, inventoryById);
             notes = `${notes} [Price changed from $${(listed / 100).toFixed(2)} to $${(item.priceOverrideCents / 100).toFixed(2)}]`.trim();
         }
+        const optionEntries = Object.entries(item.resolvedOptions || {});
+        // Without the options column, the kitchen still sees the choices in the notes.
+        if (!optionsColumn && optionEntries.length > 0) {
+            notes = `${optionEntries.map(([key, value]) => `${key[0].toUpperCase()}${key.slice(1)}: ${value}.`).join(' ')} ${notes}`.trim();
+        }
+        const columns = ['order_id', 'menu_item_id', 'quantity', 'unit_price', 'toppings', 'sugar_level', 'ice_level', 'notes'];
+        const values = [
+            orderId,
+            item.menuItemId,
+            item.quantity,
+            (itemPriceCents(item, menuPrices, inventoryById) / 100).toFixed(2),
+            JSON.stringify(toppingList),
+            item.sugarLevel,
+            item.iceLevel,
+            notes
+        ];
+        if (optionsColumn) { columns.push('options'); values.push(optionEntries.length > 0 ? JSON.stringify(item.resolvedOptions) : null); }
+        if (sizeColumn) { columns.push('size'); values.push(item.size); }
         await client.query(
-            `INSERT INTO order_items (order_id, menu_item_id, quantity, unit_price, toppings, sugar_level, ice_level, notes${sizeColumn ? ', size' : ''}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8${sizeColumn ? ', $9' : ''});`,
-            [
-                orderId,
-                item.menuItemId,
-                item.quantity,
-                (itemPriceCents(item, menuPrices, inventoryById) / 100).toFixed(2),
-                JSON.stringify(toppingList),
-                item.sugarLevel,
-                item.iceLevel,
-                notes,
-                ...(sizeColumn ? [item.size] : [])
-            ]
+            `INSERT INTO order_items (${columns.join(', ')}) VALUES (${values.map((_, index) => `$${index + 1}`).join(', ')});`,
+            values
         );
     }
 }
@@ -411,8 +512,11 @@ async function submitOrder(pool, rawItems, employeeId = null, rawRewards = null,
 
     try {
         await client.query('BEGIN');
-        const menuPrices = await loadMenuPrices(client, items);
-        const { inventoryById, inventoryRequirements } = await loadAndLockInventory(client, items);
+        const { menuPrices, menuById } = await loadMenu(client, items);
+        const recipesByMenu = await loadRecipes(client, items);
+        await applyMenuRules(client, items, menuById, recipesByMenu);
+        const { inventoryById, inventoryRequirements } = await loadAndLockInventory(client, items, recipesByMenu);
+        checkIncludedToppings(items, inventoryById, menuById);
         const customer = rewards ? await lockCustomer(client, rewards.phone) : null;
         if (rewards?.redeem && customer.points < REDEEM_POINTS) {
             throw new OrderRequestError(`You need ${REDEEM_POINTS} points to redeem a free drink.`, 409);

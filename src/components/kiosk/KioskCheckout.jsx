@@ -52,6 +52,7 @@ export default function KioskCheckout({
         <dl className="cart-totals">
           <div><dt>{t(language, 'subtotal')}</dt><dd>{money(order.subtotal)}</dd></div>
           {Number(order.reward_discount) > 0 && <div className="kiosk-reward-discount"><dt>{t(language, 'rewardsDiscount')}</dt><dd>-{money(order.reward_discount)}</dd></div>}
+          {Number(order.promo_discount) > 0 && <div className="kiosk-reward-discount"><dt>{t(language, 'discountLine', { code: order.promo_code })}</dt><dd>-{money(order.promo_discount)}</dd></div>}
           <div><dt>{t(language, 'tax')}</dt><dd>{money(order.tax)}</dd></div>
           <div className="cart-total"><dt>{t(language, 'orderTotal')}</dt><dd>{money(order.total)}</dd></div>
         </dl>

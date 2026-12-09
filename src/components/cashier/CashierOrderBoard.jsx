@@ -66,6 +66,9 @@ export default function CashierOrderBoard({
       ? coffeeItems
       : menuItems.filter((item) => item.category === activeCategory);
 
+  // Food and water are served as they are, so adjustments and toppings are locked while browsing them.
+  const plainBrowsing = !query && visibleItems.length > 0 && visibleItems.every(isPlainDrink);
+
   const popularItems = useMemo(() => {
     const byId = new Map(menuItems.map((item) => [item.menu_item_id, item]));
     const ranked = popularIds.map((id) => byId.get(id)).filter(Boolean);
@@ -151,6 +154,8 @@ export default function CashierOrderBoard({
 
         <section className="pos-section" aria-labelledby="pos-adjustments-heading">
           <h2 id="pos-adjustments-heading">Adjustments</h2>
+          {plainBrowsing && <p className="pos-plain-note" role="note">Food and water are served as they are. Tap an item to add it to the order.</p>}
+          <fieldset className="pos-plain-lock" disabled={plainBrowsing}>
           <div className="pos-adjustments">
             <fieldset className="pos-adjustment-group">
               <legend>Size</legend>
@@ -212,6 +217,7 @@ export default function CashierOrderBoard({
               ))}
             </fieldset>}
           </div>
+          </fieldset>
         </section>
 
         <section className="pos-section pos-drinks" aria-label="Drinks" aria-live="polite">
@@ -278,7 +284,7 @@ export default function CashierOrderBoard({
             )}
           </h2>
           <p className="topping-message" style={{ margin: '0 0 10px' }}>
-            {selectedItem ? 'Tap to add or remove toppings.' : 'Pick a drink, then tap toppings.'}
+            {plainBrowsing ? 'Food and water have no toppings.' : selectedItem ? 'Tap to add or remove toppings.' : 'Pick a drink, then tap toppings.'}
           </p>
           {toppingsLoading ? (
             <p className="topping-message" role="status">Loading toppings...</p>
@@ -298,7 +304,7 @@ export default function CashierOrderBoard({
                     <button
                       className={`pos-addon${isOn ? ' is-selected' : ''}`}
                       type="button"
-                      disabled={unavailable}
+                      disabled={unavailable || plainBrowsing}
                       aria-pressed={isOn}
                       onClick={() => toggleTopping(topping.inventory_id)}
                     >

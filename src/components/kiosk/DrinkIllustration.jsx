@@ -4,6 +4,7 @@ function getDrinkPalette(name) {
   const normalizedName = name.toLowerCase();
 
   if (normalizedName === 'water' || normalizedName.endsWith(' water')) return { color: '#cfe8f5' };
+  if (normalizedName.includes('earl grey')) return { color: '#b98a5e' };
   if (normalizedName.includes('strawberry') && normalizedName.includes('matcha')) {
     return { top: '#789b59', bottom: '#df7374' };
   }
@@ -114,6 +115,84 @@ function WaffleIllustration({ className }) {
   );
 }
 
+const FOOD_VIEWBOX = '40 96 300 280';
+
+// Mochi: three soft rice cakes on a plate.
+function MochiIllustration({ className }) {
+  return (
+    <svg className={className} viewBox={FOOD_VIEWBOX} aria-hidden="true" focusable="false">
+      <ellipse cx="190" cy="318" rx="134" ry="28" fill="#fffaf0" stroke="#573d33" strokeWidth="6" />
+      <circle cx="128" cy="270" r="48" fill="#f6b8c4" stroke="#573d33" strokeWidth="6" />
+      <circle cx="252" cy="270" r="48" fill="#bcd98e" stroke="#573d33" strokeWidth="6" />
+      <circle cx="190" cy="232" r="50" fill="#fff4ea" stroke="#573d33" strokeWidth="6" />
+      <ellipse cx="112" cy="252" rx="13" ry="8" fill="#fde4ea" />
+      <ellipse cx="236" cy="252" rx="13" ry="8" fill="#e3f0cf" />
+      <ellipse cx="172" cy="212" rx="14" ry="8" fill="#ffffff" />
+    </svg>
+  );
+}
+
+// Chicken poppers: golden bites in a striped paper boat.
+function ChickenPoppersIllustration({ className }) {
+  const bites = [[112, 232, -12], [168, 212, 8], [226, 226, -6], [278, 238, 14], [146, 252, 4], [204, 250, -10], [258, 256, 6]];
+  return (
+    <svg className={className} viewBox={FOOD_VIEWBOX} aria-hidden="true" focusable="false">
+      <ellipse cx="190" cy="350" rx="128" ry="16" fill="#d9cdb8" opacity=".58" />
+      {bites.map(([x, y, angle]) => (
+        <g key={`${x}-${y}`} transform={`rotate(${angle} ${x} ${y})`}>
+          <ellipse cx={x} cy={y} rx="34" ry="25" fill="#d9913c" stroke="#8a5216" strokeWidth="4" />
+          <circle cx={x - 10} cy={y - 6} r="3" fill="#f4c27a" />
+          <circle cx={x + 9} cy={y + 4} r="3" fill="#f4c27a" />
+        </g>
+      ))}
+      <path d="M66 262h248l-28 76a14 14 0 0 1-13 9H107a14 14 0 0 1-13-9L66 262Z" fill="#fffaf0" stroke="#573d33" strokeWidth="6" strokeLinejoin="round" />
+      <path d="M112 278l14 52M164 278l6 52M216 278l-6 52M268 278l-14 52" fill="none" stroke="#c94b3c" strokeWidth="7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// Spring rolls: two crisp rolls with a dipping sauce.
+function SpringRollsIllustration({ className }) {
+  return (
+    <svg className={className} viewBox={FOOD_VIEWBOX} aria-hidden="true" focusable="false">
+      <ellipse cx="190" cy="318" rx="134" ry="28" fill="#fffaf0" stroke="#573d33" strokeWidth="6" />
+      <g transform="rotate(-16 180 238)">
+        <rect x="72" y="212" width="216" height="52" rx="26" fill="#e4a54c" stroke="#573d33" strokeWidth="6" />
+        <path d="M120 214l-18 48M168 214l-18 48M216 214l-18 48M262 216l-16 44" fill="none" stroke="#b9772a" strokeWidth="5" strokeLinecap="round" />
+      </g>
+      <g transform="rotate(-8 196 282)">
+        <rect x="86" y="258" width="216" height="50" rx="25" fill="#eab35c" stroke="#573d33" strokeWidth="6" />
+        <path d="M134 260l-18 46M182 260l-18 46M230 260l-18 46" fill="none" stroke="#b9772a" strokeWidth="5" strokeLinecap="round" />
+      </g>
+      <ellipse cx="292" cy="196" rx="30" ry="14" fill="#c94b3c" stroke="#573d33" strokeWidth="5" />
+    </svg>
+  );
+}
+
+// Sweet potato fries: orange fries in a red carton.
+function FriesIllustration({ className }) {
+  const fries = [[112, 150, -10], [136, 136, -4], [160, 128, 2], [184, 122, -2], [208, 128, 4], [232, 136, 8], [256, 150, 12], [148, 158, 6], [220, 156, -6]];
+  return (
+    <svg className={className} viewBox={FOOD_VIEWBOX} aria-hidden="true" focusable="false">
+      <ellipse cx="190" cy="352" rx="120" ry="16" fill="#d9cdb8" opacity=".58" />
+      {fries.map(([x, y, angle]) => (
+        <rect key={`${x}-${y}`} x={x - 10} y={y} width="20" height="120" rx="5" fill="#f0a04b" stroke="#a8601e" strokeWidth="4" transform={`rotate(${angle} ${x} ${y + 60})`} />
+      ))}
+      <path d="M96 222h188l-20 118a12 12 0 0 1-12 10H128a12 12 0 0 1-12-10L96 222Z" fill="#c94b3c" stroke="#573d33" strokeWidth="6" strokeLinejoin="round" />
+      <path d="M150 262c12 14 28 14 40 0s28-14 40 0" fill="none" stroke="#fffaf0" strokeWidth="7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// Food items get their own picture instead of a cup.
+const FOOD_DRAWINGS = [
+  [/waffle/i, WaffleIllustration],
+  [/mochi/i, MochiIllustration],
+  [/popper|nugget|popcorn chicken/i, ChickenPoppersIllustration],
+  [/spring roll|egg roll/i, SpringRollsIllustration],
+  [/fries/i, FriesIllustration]
+];
+
 export default function DrinkIllustration({
   name,
   className,
@@ -121,7 +200,10 @@ export default function DrinkIllustration({
   toppings = []
 }) {
   const gradientId = `drink-gradient-${useId().replace(/:/g, '')}`;
-  if (/waffle/i.test(name)) return <WaffleIllustration className={className} />;
+  const FoodDrawing = FOOD_DRAWINGS.find(([pattern]) => pattern.test(name))?.[1];
+  if (FoodDrawing) return <FoodDrawing className={className} />;
+  // Drinks topped with cheese foam (or a "cloud") show a cream layer at the top.
+  const foamCap = /cheese foam|cloud/i.test(name);
   const palette = getDrinkPalette(name);
   const liquidFill = palette.top
     ? `url(#${gradientId})`
@@ -164,6 +246,7 @@ export default function DrinkIllustration({
       <ellipse cx="184" cy="359" rx="122" ry="17" fill="#d9cdb8" opacity=".58" />
       <path d="M92 123h184l-17 193a23 23 0 0 1-23 21h-104a23 23 0 0 1-23-21L92 123Z" fill="#fffaf0" stroke="#573d33" strokeWidth="7" strokeLinejoin="round" />
       <path d="M100 178h168l-12 139a20 20 0 0 1-20 16h-102a21 21 0 0 1-21-16l-13-139Z" fill={liquidFill} />
+      {foamCap && <path d="M100 178h168l-3.4 40H103.4L100 178Z" fill="#f8e2a8" />}
       {iceCount > 0 && (
         <>
           <rect x="114" y="188" width="36" height="30" rx="4" fill="#fffaf0" />

@@ -2,7 +2,7 @@ const express = require('express');
 const path = require('path');
 const { Pool } = require('pg');
 const dotenv = require('dotenv').config();
-const { submitOrder, getRewardsBalance, OrderRequestError, hasSizeColumn, isPlainCategory } = require('./orderService');
+const { submitOrder, getRewardsBalance, OrderRequestError, hasSizeColumn, isPlainCategory, findPromoCode } = require('./orderService');
 const { createStaffAuth } = require('./staffAuth');
 const { toppingPriceCents } = require('./toppingPrices');
 const { getSignatureStatus, saveSignature, deleteSignature } = require('./signatureService');
@@ -289,6 +289,34 @@ app.get('/api/inventory', ...requireRoles('manager'), async (req, res) => {
     }
 });
 
+app.patch('/api/inventory/:id/name', ...requireRoles('manager'), async (req, res) => {
+    const id = Number(req.params.id);
+    const name = typeof req.body?.item_name === 'string' ? req.body.item_name.trim().replace(/\s+/g, ' ') : '';
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Provide a valid inventory ID.' });
+    if (name.length < 1 || name.length > 60) return res.status(400).json({ error: 'Enter a name of 1 to 60 characters.' });
+    try {
+        const { rows: current } = await pool.query('SELECT inventory_id, item_name, category FROM inventory WHERE inventory_id = $1;', [id]);
+        if (!current.length) return res.status(404).json({ error: 'Inventory item not found.' });
+        // Topping prices are looked up by name (toppingPrices.js), so renaming a priced topping would hide it from customers.
+        if (current[0].category === 'Topping' && toppingPriceCents(current[0].item_name) !== null && toppingPriceCents(name) === null) {
+            return res.status(409).json({ error: `${current[0].item_name} is a topping priced by its name, so renaming it would hide it from customers. Ask a developer to update the topping price list first.` });
+        }
+        const { rows: taken } = await pool.query(
+            'SELECT 1 FROM inventory WHERE lower(item_name) = lower($1) AND inventory_id <> $2 LIMIT 1;',
+            [name, id]
+        );
+        if (taken.length) return res.status(409).json({ error: 'Another inventory item already has that name.' });
+        const { rows } = await pool.query(
+            'UPDATE inventory SET item_name = $1 WHERE inventory_id = $2 RETURNING inventory_id, item_name, category, unit, quantity_on_hand, reorder_threshold;',
+            [name, id]
+        );
+        res.json({ item: rows[0] });
+    } catch (error) {
+        console.error('Unable to rename inventory item:', error);
+        res.status(500).json({ error: 'Unable to rename the inventory item.' });
+    }
+});
+
 app.patch('/api/inventory/:id', ...requireRoles('manager'), async (req, res) => {
     const id = Number(req.params.id);
     const quantity = req.body?.quantity_on_hand;
@@ -406,6 +434,17 @@ app.post('/api/assistant', async (req, res) => {
     }
 });
 
+// Checks a kiosk discount code before checkout. Limited so codes cannot be guessed quickly.
+const allowCodeCheck = createRateLimiter({ limit: 10, windowMs: 60_000 });
+app.post('/api/discount-codes/check', (req, res) => {
+    if (!allowCodeCheck(req.ip)) {
+        return res.status(429).json({ error: 'Too many tries. Please wait a moment.' });
+    }
+    const promo = findPromoCode(req.body?.code);
+    if (!promo) return res.status(404).json({ error: 'That discount code is not valid.' });
+    res.json(promo);
+});
+
 const allowRewardsLookup = createRateLimiter({ limit: 20, windowMs: 60_000 });
 app.post('/api/rewards/lookup', async (req, res) => {
     if (!allowRewardsLookup(req.ip)) {
@@ -459,7 +498,9 @@ async function handleOrder(req, res) {
             return res.status(403).json({ error: 'Only staff can apply an employee discount.' });
         }
         const staffOptions = req.staff ? { employeeDiscountPercent: req.body?.employee_discount_percent } : null;
-        const order = await submitOrder(pool, req.body?.items, req.staff?.employee_id ?? null, rewards, payment, staffOptions);
+        // Discount codes are a kiosk feature; staff use employee discounts instead.
+        const promoCode = req.staff ? null : req.body?.promo_code || null;
+        const order = await submitOrder(pool, req.body?.items, req.staff?.employee_id ?? null, rewards, payment, staffOptions, promoCode);
         return res.status(201).json({ order });
     } catch (error) {
         if (error instanceof OrderRequestError) {

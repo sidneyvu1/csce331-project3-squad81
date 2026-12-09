@@ -90,6 +90,8 @@ function getCategoryIconType(category) {
   const normalizedCategory = category.toLowerCase().replace(/[^a-z]/g, '');
 
   if (normalizedCategory === 'food') return 'food';
+  if (normalizedCategory === 'water') return 'water';
+  if (normalizedCategory.includes('special')) return 'star';
   if (normalizedCategory.includes('fresh')) return 'coffee';
   if (normalizedCategory.includes('fruit')) return 'fruit';
   if (normalizedCategory.includes('ice')) return 'ice';
@@ -134,6 +136,15 @@ function CategoryIcon({ category }) {
           <path d="M20 4C11 4 5 6.5 5 12a5 5 0 0 0 5 5c5.5 0 8-6 10-13Z" />
           <path d="M4 21c3-6 7-9 13-13" />
         </>
+      )}
+      {icon === 'water' && (
+        <>
+          <path d="M6 3h12l-1.6 16.2a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8L6 3ZM6.8 10h10.4" />
+          <path d="M12 12.8c-1 1.3-1.7 2.2-1.7 3a1.7 1.7 0 0 0 3.4 0c0-.8-.7-1.7-1.7-3Z" />
+        </>
+      )}
+      {icon === 'star' && (
+        <path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4l-5.3 3 1.2-6-4.5-4.1 6-.7L12 3Z" />
       )}
       {icon === 'food' && (
         <>

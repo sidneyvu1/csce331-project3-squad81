@@ -90,13 +90,27 @@ export default function ReadAloud({ children }) {
 
   return <div className="read-aloud-kiosk">
     <section className="read-aloud-controls" data-read-aloud-controls aria-label="Read aloud controls">
-      <button type="button" aria-pressed={enabled} disabled={!supported} onClick={() => {
+      <span className="read-aloud-label" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>
+        Audio help
+      </span>
+      <button type="button" className="read-aloud-toggle" aria-pressed={enabled} disabled={!supported} onClick={() => {
         stop(); setEnabled(!enabled);
         if (!enabled) speak('Read aloud enabled. Hover over text or use the Tab key to hear it.');
-      }}>Read aloud: {enabled ? 'On' : 'Off'}</button>
-      <button type="button" disabled={!supported || !enabled} onClick={readScreen}>Read this screen</button>
-      <button type="button" disabled={!supported} onClick={stop}>Stop reading</button>
-      <span role="status">{!supported ? 'Read aloud is not supported in this browser.' : message || 'Optional audio help. Hover or use keyboard focus.'}</span>
+      }}>
+        <span className="read-aloud-switch" aria-hidden="true" />
+        Read aloud
+        <span className="read-aloud-state" aria-hidden="true">{enabled ? 'On' : 'Off'}</span>
+      </button>
+      <button type="button" aria-label="Read this screen" disabled={!supported || !enabled} onClick={readScreen}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7L8 5Z" /></svg>
+        <span className="read-aloud-text">Read screen</span>
+      </button>
+      <button type="button" aria-label="Stop reading" disabled={!supported} onClick={stop}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+        <span className="read-aloud-text">Stop</span>
+      </button>
+      <span className="read-aloud-status" role="status">{!supported ? 'Read aloud is not supported in this browser.' : message || 'Hover over text or use the Tab key to hear it.'}</span>
     </section>
     <div ref={content}
       onPointerOver={(event) => { if (event.pointerType !== 'touch') schedule(event.target.closest(READABLE)); }}

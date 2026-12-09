@@ -113,6 +113,16 @@ export default function ManagerDashboard() {
     setNotice(`${item.item_name} quantity updated.`);
   }
 
+  async function renameItem(item, name) {
+    const data = await inventoryRequest(staffFetch, `/${item.inventory_id}/name`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ item_name: name })
+    });
+    setInventory((current) => current.map((entry) => entry.inventory_id === data.item.inventory_id ? data.item : entry));
+    setNotice(`${item.item_name} renamed to ${data.item.item_name}.`);
+  }
+
   const restock = inventory.filter((item) => ['Low', 'Critical'].includes(inventoryStatus(item)));
   const criticalCount = restock.filter((item) => inventoryStatus(item) === 'Critical').length;
   const visible = inventory.filter((item) => (!lowOnly || restock.includes(item)) && `${item.item_name} ${item.category}`.toLowerCase().includes(search.toLowerCase()));
@@ -203,7 +213,7 @@ export default function ManagerDashboard() {
               </div>
               {notice && <p role="status" className="order-submit-success">{notice}</p>}
               {error && <p className="menu-error" role="alert">{error}</p>}
-              {loading ? <p role="status">Loading inventory…</p> : error ? null : visible.length ? <InventoryTable items={visible} onUpdate={updateQuantity} /> : <p className="menu-message">{inventory.length ? 'No items match your filters.' : 'No inventory items available.'}</p>}
+              {loading ? <p role="status">Loading inventory…</p> : error ? null : visible.length ? <InventoryTable items={visible} onUpdate={updateQuantity} onRename={renameItem} /> : <p className="menu-message">{inventory.length ? 'No items match your filters.' : 'No inventory items available.'}</p>}
             </section>
             <aside className="cashier-cart manager-insights" aria-labelledby="insights-title">
               <header className="cashier-cart-header"><h2 id="insights-title">Inventory Insights</h2></header>

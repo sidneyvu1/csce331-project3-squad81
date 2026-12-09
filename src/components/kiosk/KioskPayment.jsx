@@ -61,7 +61,24 @@ function declinedCard() {
   return { ...DECLINED_CARD, expiry: demoCard().expiry };
 }
 
-export default function KioskPayment({ cart = [], totalCents, submitting, error, onPay, onBack, language = 'en' }) {
+export default function KioskPayment({
+  cart = [], promo = null, promoDiscountCents = 0, onApplyPromo, onRemovePromo,
+  totalCents, submitting, error, onPay, onBack, language = 'en'
+}) {
+  const [promoInput, setPromoInput] = useState('');
+  const [promoError, setPromoError] = useState('');
+  const [checkingPromo, setCheckingPromo] = useState(false);
+
+  async function submitPromo(event) {
+    event.preventDefault();
+    if (!promoInput.trim() || !onApplyPromo) return;
+    setCheckingPromo(true);
+    const message = await onApplyPromo(promoInput.trim());
+    setCheckingPromo(false);
+    setPromoError(message);
+    if (!message) setPromoInput('');
+  }
+
   const heading = useRef(null);
   const [method, setMethod] = useState('card');
   const [card, setCard] = useState({ name: '', number: '', expiry: '', cvc: '' });
@@ -130,8 +147,46 @@ export default function KioskPayment({ cart = [], totalCents, submitting, error,
                 <span>{money(Math.round(item.unit_price * 100) * item.quantity / 100)}</span>
               </li>
             ))}
+            {promoDiscountCents > 0 && (
+              <li className="kiosk-promo-line">
+                <span>{t(language, 'discountLine', { code: promo.code })}</span>
+                <span>-{money(promoDiscountCents / 100)}</span>
+              </li>
+            )}
           </ul>
         </section>
+      )}
+      {onApplyPromo && (
+        <div className="kiosk-promo">
+          {promo ? (
+            <p className="kiosk-promo-applied" role="status">
+              <span>{t(language, 'codeApplied', { code: promo.code, percent: promo.percent })}</span>
+              <button type="button" className="kiosk-promo-remove" disabled={submitting} onClick={onRemovePromo}>{t(language, 'removeCode')}</button>
+            </p>
+          ) : (
+            <form className="kiosk-promo-form" onSubmit={submitPromo} noValidate>
+              <label htmlFor="promo-code">{t(language, 'discountCode')}</label>
+              <div className="kiosk-promo-row">
+                <input
+                  id="promo-code"
+                  value={promoInput}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck="false"
+                  maxLength={30}
+                  aria-invalid={promoError ? 'true' : undefined}
+                  aria-describedby={promoError ? 'promo-error' : undefined}
+                  disabled={submitting || checkingPromo}
+                  onChange={(event) => { setPromoInput(event.target.value); setPromoError(''); }}
+                />
+                <button type="submit" className="kiosk-secondary-button" disabled={submitting || checkingPromo || !promoInput.trim()}>
+                  {checkingPromo ? t(language, 'checkingCode') : t(language, 'applyCode')}
+                </button>
+              </div>
+              {promoError && <p id="promo-error" className="menu-error" role="alert">{promoError}</p>}
+            </form>
+          )}
+        </div>
       )}
 
       <p className="sr-only" role="status" aria-atomic="true">{processing ? t(language, 'processingPayment') : ''}</p>

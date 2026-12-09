@@ -2182,7 +2182,6 @@ dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
   @media (max-width: 700px) {
     .read-aloud-controls { gap: 8px; padding: 10px 84px 10px 12px; }
     .read-aloud-controls button { min-height: 44px; padding: 8px 12px; font-size: calc((14px) * var(--content-text-scale, 1)); }
-    .read-aloud-controls span { flex-basis: 100%; }
     .customer-page .page-header { padding: 16px; }
     .kiosk-welcome { padding-top: 16px; }
   }
@@ -2494,9 +2493,103 @@ dialog.menu-item-modal::backdrop { background: rgba(0, 0, 0, .45); }
   /* Order panel: the whole panel scrolls so every drink can be reviewed, while the totals and the
      checkout button stay pinned at the bottom of the panel. */
   .cashier-cart:has(.cart-footer) { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
-  .cashier-cart:has(.cart-footer) .cart-items { flex: none; overflow: visible; min-height: 0; }
+  .cashier-cart:has(.cart-footer) > .cart-items { flex: none; overflow: visible; min-height: 0; }
   .cart-footer { position: sticky; bottom: -22px; z-index: 1; margin: auto -22px -22px; padding: 12px 22px 22px; border-radius: 0 0 12px 12px; background: var(--color-surface); box-shadow: 0 -10px 14px -12px rgba(70, 45, 36, .35); }
   .cart-footer .cart-totals { margin-top: 0; }
   /* Leave room for the floating "Ask the assistant" button under the checkout button. */
   .customer-page .cart-footer { padding-bottom: 58px; }
   .cart-footer .submit-order-button { width: 100%; }
+
+
+  /* Cashier: adjustments are locked while browsing food or water */
+  .pos-plain-lock { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .pos-plain-lock:disabled { opacity: .45; }
+  .pos-plain-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--color-surface-soft); color: var(--color-muted); font-size: calc((14px) * var(--content-text-scale, 1)); font-weight: 600; }
+
+
+  /* Kiosk: open the whole order in a pop-up */
+  .cart-expand-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin: 10px 0 0; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-ink); font: inherit; font-weight: 700; cursor: pointer; }
+  .cart-expand-button:hover:not(:disabled) { background: var(--color-surface-hover); }
+  .cart-expand-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  dialog.order-review-dialog { box-sizing: border-box; width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); margin: auto; padding: 24px; border: 0; border-radius: 18px; background: var(--color-surface); color: var(--color-ink); }
+  dialog.order-review-dialog[open] { display: flex; flex-direction: column; gap: 14px; }
+  dialog.order-review-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  .order-review-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .order-review-header h2 { display: flex; align-items: baseline; gap: 12px; margin: 0; font-size: calc((26px) * var(--heading-text-scale, 1)); }
+  .order-review-header h2 span { color: var(--color-muted); font-size: calc((16px) * var(--content-text-scale, 1)); font-weight: 600; }
+  .order-review-items { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+  .order-review-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .order-review-actions .submit-order-button { width: 100%; margin-top: 0; }
+  @media (max-width: 560px) { .order-review-actions { grid-template-columns: 1fr; } dialog.order-review-dialog { padding: 18px; } }
+
+  /* Kiosk: discount code on the payment screen */
+  .kiosk-promo { margin: 0 0 18px; }
+  .kiosk-promo-form label { display: block; margin: 0 0 6px; font-weight: 700; }
+  .kiosk-promo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .kiosk-checkout .kiosk-promo-row input { min-height: 48px; text-transform: uppercase; letter-spacing: .06em; font-size: calc((18px) * var(--content-text-scale, 1)); }
+  .kiosk-promo-row .kiosk-secondary-button { min-height: 48px; margin: 0; padding: 0 22px; }
+  .kiosk-promo-applied { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 14px; border: 1px solid #9fcba6; border-radius: 10px; background: #e6f4e8; color: #1f5a2b; font-weight: 700; }
+  .kiosk-promo-remove { border: 0; background: none; color: #1f5a2b; font: inherit; text-decoration: underline; cursor: pointer; }
+  .kiosk-promo-line { color: var(--color-accent); font-weight: 700; }
+
+
+  /* Staff badge with two-letter initials; manager inventory row actions */
+  .staff-avatar { min-width: 30px; letter-spacing: .02em; font-size: calc((13px) * var(--content-text-scale, 1)); }
+  .inventory-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .inventory-rename { max-width: 260px; }
+
+
+  /* Order panel: give the order list as much room as possible */
+  .cart-panel-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .cart-panel-actions > button { width: 100%; min-height: 42px; margin: 0; padding: 8px 10px; font-size: calc((15px) * var(--content-text-scale, 1)); }
+  .cart-subtotals { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--color-border); }
+  .cart-footer .cart-totals { padding-top: 0; border-top: 0; }
+  .cart-footer .cart-total { margin-top: 0; padding-top: 10px; padding-bottom: 10px; }
+  .customer-page .cart-footer .cart-totals .cart-total { padding: 10px 12px; }
+
+
+/* Read-aloud bar: one slim strip across the top of the kiosk */
+.read-aloud-controls { flex-wrap: nowrap; gap: 8px; min-height: 48px; box-sizing: border-box; padding: 6px 168px 6px 20px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-muted); }
+.read-aloud-label { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; color: var(--color-ink); font-size: calc((13px) * var(--content-text-scale, 1)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.read-aloud-controls svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.read-aloud-controls button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-soft); color: var(--color-ink); font-size: calc((14px) * var(--content-text-scale, 1)); font-weight: 600; white-space: nowrap; }
+.read-aloud-controls button:hover:not(:disabled) { border-color: var(--color-primary); background: var(--color-surface-hover); }
+.read-aloud-controls button svg path[d^="M8 5"], .read-aloud-controls button rect { fill: currentColor; stroke: none; }
+.read-aloud-controls button[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary); color: #fff; font-weight: 700; }
+.read-aloud-controls button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+.read-aloud-switch { position: relative; width: 26px; height: 14px; flex: none; border-radius: 999px; background: var(--color-border-strong); transition: background .15s; }
+.read-aloud-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.read-aloud-toggle[aria-pressed="true"] .read-aloud-switch { background: #fff; }
+.read-aloud-toggle[aria-pressed="true"] .read-aloud-switch::after { background: var(--color-primary); transform: translateX(12px); }
+.read-aloud-state { padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, .08); font-size: calc((12px) * var(--content-text-scale, 1)); }
+.read-aloud-toggle[aria-pressed="true"] .read-aloud-state { background: rgba(255, 255, 255, .22); }
+.read-aloud-status { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: calc((13px) * var(--content-text-scale, 1)); text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .read-aloud-switch, .read-aloud-switch::after { transition: none; } }
+
+/* The language button sits inside the strip on the kiosk instead of hanging below it */
+body:has(.read-aloud-kiosk) .global-language-switcher { top: 6px; }
+body:has(.read-aloud-kiosk) .global-language-trigger { height: 36px; min-width: 96px; }
+
+@media (max-width: 700px) {
+  .read-aloud-controls { gap: 6px; padding: 6px 116px 6px 12px; }
+  .read-aloud-label, .read-aloud-state { display: none; }
+  .read-aloud-controls button { padding: 4px 10px; font-size: calc((13px) * var(--content-text-scale, 1)); }
+  /* Keep the hint for screen readers but out of the way on small screens */
+  .read-aloud-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body:has(.read-aloud-kiosk) .global-language-trigger { min-width: 72px; }
+}
+
+.read-aloud-controls button { flex: none; }
+@media (max-width: 700px) {
+  /* Icon-only Read screen and Stop on phones; their names stay available to screen readers. */
+  .read-aloud-text { display: none; }
+  .read-aloud-controls button:not(.read-aloud-toggle) { justify-content: center; width: 40px; padding: 0; }
+}
+
+  /* Cashier sugar row: wrap instead of squeezing, so a selected (bold) label never spills out of its button */
+  .pos-sugar-group { flex-wrap: wrap; }
+  .pos-sugar-group .pos-chip { flex: 0 0 auto; min-width: 60px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+
+  /* Popular row: fit as many as there is room for (wrapping to a second row) instead of breaking words mid-word */
+  .pos-popular-row { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .pos-popular-item span { overflow-wrap: normal; word-break: normal; hyphens: auto; }

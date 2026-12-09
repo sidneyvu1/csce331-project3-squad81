@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { translate as t } from './kioskText';
+import { describeOptions } from '../menuOptions';
 
 const money = (amount) => `$${Number(amount).toFixed(2)}`;
 const iceLabel = (language, level) => level === 'Regular'
@@ -44,6 +45,7 @@ export default function KioskCheckout({
                 <strong>{money(Math.round(item.unit_price * 100) * item.quantity / 100)}</strong>
               </div>
               <p>{money(item.unit_price)} {t(language, 'each')}{!item.plain && <> · {t(language, 'size')}: {t(language, `size${item.size ?? 'Medium'}`)} · {t(language, 'sugar')}: {item.sugar_level} · {item.ice_level === 'Hot' ? iceLabel(language, item.ice_level) : `${t(language, 'ice')}: ${iceLabel(language, item.ice_level)}`}</>}</p>
+              {describeOptions(item.options).length > 0 && <p>{describeOptions(item.options).map(([label, value]) => `${label}: ${value}`).join(' · ')}</p>}
               {item.toppings.length > 0 && <p>{t(language, 'toppings')}: {item.toppings.map((topping) => `${topping.name}${Number.isInteger(topping.price_cents) ? ` (+$${(topping.price_cents / 100).toFixed(2)} ${t(language, 'each')})` : ''}`).join(', ')}</p>}
               {item.notes && <p data-read-aloud-private>{t(language, 'notes')}: {item.notes}</p>}
             </li>

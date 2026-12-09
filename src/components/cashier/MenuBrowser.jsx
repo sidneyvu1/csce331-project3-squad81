@@ -10,9 +10,16 @@ export default function MenuBrowser({ menuItems, loading, error, disabled, onSel
   const activeCategory = categories.includes(selectedCategory)
     ? selectedCategory
     : categories[0] || '';
-  const visibleItems = activeCategory === CAFFEINATED_CATEGORY
+  const categoryItems = activeCategory === CAFFEINATED_CATEGORY
     ? coffeeItems
     : menuItems.filter((item) => item.category === activeCategory);
+  // Searching looks across every category, by item name or category name.
+  const [query, setQuery] = useState('');
+  const search = query.trim().toLowerCase();
+  const searching = search.length > 0;
+  const visibleItems = searching
+    ? menuItems.filter((item) => `${item.name} ${item.category}`.toLowerCase().includes(search))
+    : categoryItems;
 
   if (loading) {
     return (
@@ -44,16 +51,37 @@ export default function MenuBrowser({ menuItems, loading, error, disabled, onSel
   return (
     <section className="cashier-menu" aria-label={t(language, 'menu')}>
       <MenuHeading language={language} />
+      <div className="menu-search" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <label className="sr-only" htmlFor="menu-search">{t(language, 'searchMenu')}</label>
+        <input
+          id="menu-search"
+          type="search"
+          value={query}
+          autoComplete="off"
+          spellCheck="false"
+          placeholder={t(language, 'searchPlaceholder')}
+          disabled={disabled}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Escape') setQuery(''); }}
+        />
+        {query && (
+          <button type="button" className="menu-search-clear" aria-label={t(language, 'clearSearch')} onClick={() => setQuery('')}>×</button>
+        )}
+      </div>
+      <p className="sr-only" role="status" aria-atomic="true">
+        {searching ? t(language, visibleItems.length === 1 ? 'searchCountOne' : 'searchCount', { count: visibleItems.length }) : ''}
+      </p>
       <div className="cashier-menu-layout">
         <nav className="menu-categories" aria-label={t(language, 'menuCategories')}>
           {categories.map((category) => (
             <button
-              className={`menu-category${activeCategory === category ? ' is-selected' : ''}`}
+              className={`menu-category${!searching && activeCategory === category ? ' is-selected' : ''}`}
               type="button"
               key={category}
               disabled={disabled}
-              onClick={() => setSelectedCategory(category)}
-              aria-pressed={activeCategory === category}
+              onClick={() => { setQuery(''); setSelectedCategory(category); }}
+              aria-pressed={!searching && activeCategory === category}
             >
               <CategoryIcon category={category} />
               {translateCategory(language, category)}
@@ -62,7 +90,12 @@ export default function MenuBrowser({ menuItems, loading, error, disabled, onSel
         </nav>
 
         <div className="menu-items">
-          <h3 id="active-menu-category">{translateCategory(language, activeCategory)}</h3>
+          <h3 id="active-menu-category">
+            {searching ? t(language, 'searchResults', { query: query.trim() }) : translateCategory(language, activeCategory)}
+          </h3>
+          {searching && visibleItems.length === 0 && (
+            <p className="menu-message">{t(language, 'noSearchResults', { query: query.trim() })}</p>
+          )}
           <div className="menu-item-grid" role="group" aria-labelledby="active-menu-category">
             {visibleItems.map((item) => (
               <button

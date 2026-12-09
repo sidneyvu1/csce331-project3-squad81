@@ -1,9 +1,10 @@
 const { toppingPriceCents } = require('./toppingPrices');
 const { SIZE_PRICE_CENTS, DEFAULT_SIZE, isPlainCategory, isBlendedItem } = require('./orderService');
+const { isFruitDrink, MAX_TOPPINGS } = require('./menuRules');
 const SIZES = Object.keys(SIZE_PRICE_CENTS);
 
 const SUGAR_LEVELS = ['120%', '100%', '70%', '50%', '30%', '0%'];
-const ICE_LEVELS = ['Regular', 'Less', 'No Ice', 'Hot'];
+const ICE_LEVELS = ['Extra', 'Regular', 'Less', 'No Ice', 'Hot'];
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 500;
 const MAX_TOOL_ROUNDS = 4;
@@ -58,6 +59,7 @@ function buildSystemPrompt(menuItems, toppings, language = 'en') {
         '',
         'Water and food items cannot be customized: add them with only menu_item_id and quantity, and do not offer sizes, sugar, ice, toppings or notes for them.',
         'Blended drinks (Ice-Blended category or names with Ice Blended) are always cold with regular ice: they cannot be hot or have less or no ice.',
+        `Fruit drinks, lemonades and coolers are only served cold. A drink can have at most ${MAX_TOPPINGS} toppings.`,
         '',
         'MENU:',
         menu || '(menu unavailable)',
@@ -117,11 +119,15 @@ function buildCartItem(args, menuById, toppingById) {
     const ice = args.ice_level === undefined ? 'Regular' : args.ice_level;
     if (!SUGAR_LEVELS.includes(sugar)) return { error: `sugar_level must be one of ${SUGAR_LEVELS.join(', ')}.` };
     if (!ICE_LEVELS.includes(ice)) return { error: `ice_level must be one of ${ICE_LEVELS.join(', ')}.` };
+    if (isFruitDrink(menuItem.name, menuItem.category) && ice === 'Hot') {
+        return { error: `${menuItem.name} is a fruit drink, so it is only served cold.` };
+    }
     if (isBlendedItem(menuItem.name, menuItem.category) && ice !== 'Regular') {
         return { error: `${menuItem.name} is blended, so it is always served cold with regular ice. It cannot be hot or have less or no ice.` };
     }
 
     const ids = [...new Set((Array.isArray(args.topping_ids) ? args.topping_ids : []).map(Number))];
+    if (ids.length > MAX_TOPPINGS) return { error: `A drink can have at most ${MAX_TOPPINGS} toppings.` };
     const chosen = [];
     for (const id of ids) {
         const topping = toppingById.get(id);

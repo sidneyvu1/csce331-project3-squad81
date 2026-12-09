@@ -3,6 +3,7 @@ import { translate as t } from '../kiosk/kioskText';
 import DrinkIllustration from '../kiosk/DrinkIllustration';
 import { DEFAULT_SIZE, DRINK_SIZES, sizeDeltaLabel, sizePriceCents } from '../drinkSizes';
 import { isBlendedDrink } from '../plainDrinks';
+import { CANNOT_DOUBLE, MAX_TOPPINGS, MILK, SWEETENER, choicePriceCents, includedToppings, isFruitDrink, priceLabel } from '../menuOptions';
 
 export default function DrinkCustomizationModal({
   item,
@@ -22,14 +23,28 @@ export default function DrinkCustomizationModal({
   const [coldIceLevel, setColdIceLevel] = useState('Regular');
   const [hot, setHot] = useState(false);
   // Blended drinks are always cold with regular ice; a hot drink is recorded as the ice level 'Hot' (no ice).
+  // Fruit drinks, lemonades and coolers are only served cold.
   const blended = isBlendedDrink(item);
-  const iceLevel = blended ? 'Regular' : hot ? 'Hot' : coldIceLevel;
+  const coldOnly = blended || isFruitDrink(item);
+  const iceLevel = blended ? 'Regular' : hot && !coldOnly ? 'Hot' : coldIceLevel;
+  // Milk and sweetener only apply to drinks whose recipe has them; no sweetener to change at 0% sugar.
+  const [milk, setMilk] = useState(MILK.default);
+  const [sweetener, setSweetener] = useState(SWEETENER.default);
+  const milkApplies = Boolean(item.has_milk);
+  const sweetenerApplies = Boolean(item.has_sweetener);
+  const sweetenerOff = sugarLevel === '0%';
+  const options = {
+    ...(milkApplies && milk !== MILK.default && { milk }),
+    ...(sweetenerApplies && !sweetenerOff && sweetener !== SWEETENER.default && { sweetener })
+  };
+  const optionsCents = (options.milk ? choicePriceCents(MILK, options.milk) : 0) + (options.sweetener ? choicePriceCents(SWEETENER, options.sweetener) : 0);
+  const included = includedToppings(item);
   const [selectedToppings, setSelectedToppings] = useState([]);
   const [notes, setNotes] = useState('');
   const [quantity, setQuantity] = useState(1);
 
   const toppingTotalCents = selectedToppings.reduce((total, id) => total + (toppings.find((topping) => topping.inventory_id === id)?.price_cents ?? 0), 0);
-  const unitPriceCents = Math.round(Number(item.price) * 100) + sizePriceCents(size) + toppingTotalCents;
+  const unitPriceCents = Math.round(Number(item.price) * 100) + sizePriceCents(size) + optionsCents + toppingTotalCents;
   const selectedToppingItems = selectedToppings
     .map((id) => toppings.find((topping) => topping.inventory_id === id))
     .filter(Boolean);
@@ -69,6 +84,7 @@ export default function DrinkCustomizationModal({
       size,
       sugar_level: sugarLevel,
       ice_level: iceLevel,
+      ...(Object.keys(options).length > 0 && { options }),
       notes: notes.trim()
     });
   }
@@ -137,7 +153,7 @@ export default function DrinkCustomizationModal({
                     name="drink-temperature"
                     value={isHot ? 'Hot' : 'Cold'}
                     checked={(iceLevel === 'Hot') === isHot}
-                    disabled={blended && isHot}
+                    disabled={coldOnly && isHot}
                     onChange={() => setHot(isHot)}
                   />
                   <span>{t(language, isHot ? 'hot' : 'cold')}</span>
@@ -145,7 +161,21 @@ export default function DrinkCustomizationModal({
               ))}
             </div>
             {blended && <p className="blended-note" role="note">{t(language, 'blendedNote')}</p>}
+            {!blended && coldOnly && <p className="blended-note" role="note">{t(language, 'fruitColdNote')}</p>}
           </fieldset>
+          {milkApplies && (
+            <fieldset className="ice-level-control">
+              <legend>{MILK.label}</legend>
+              <div className="sugar-level-options milk-options">
+                {MILK.choices.map((choice) => (
+                  <label className={`drink-adjustment-option${milk === choice.value ? ' is-selected' : ''}`} key={choice.value}>
+                    <input type="radio" name="drink-milk" value={choice.value} checked={milk === choice.value} onChange={() => setMilk(choice.value)} />
+                    <span>{choice.value}{priceLabel(choice.priceCents)}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <fieldset className="drink-adjustment-control">
             <legend>{t(language, 'sugarLevel')}</legend>
             <div className="sugar-level-options sugar-choice-row">
@@ -166,10 +196,24 @@ export default function DrinkCustomizationModal({
               ))}
             </div>
           </fieldset>
+          {sweetenerApplies && (
+            <fieldset className="ice-level-control">
+              <legend>{SWEETENER.label}</legend>
+              <div className="ice-level-options">
+                {SWEETENER.choices.map((choice) => (
+                  <label className={`drink-adjustment-option${!sweetenerOff && sweetener === choice.value ? ' is-selected' : ''}`} key={choice.value}>
+                    <input type="radio" name="drink-sweetener" value={choice.value} checked={!sweetenerOff && sweetener === choice.value} disabled={sweetenerOff} onChange={() => setSweetener(choice.value)} />
+                    <span>{choice.value}{priceLabel(choice.priceCents)}</span>
+                  </label>
+                ))}
+              </div>
+              {sweetenerOff && <p className="blended-note" role="note">{t(language, 'sweetenerOffNote')}</p>}
+            </fieldset>
+          )}
           {iceLevel !== 'Hot' && <fieldset className="ice-level-control">
             <legend>{t(language, 'iceLevel')}</legend>
-            <div className="ice-level-options">
-              {['Regular', 'Less', 'No Ice'].map((level) => (
+            <div className="sugar-level-options ice-choice-row">
+              {['Extra', 'Regular', 'Less', 'No Ice'].map((level) => (
                 <label
                   className={`drink-adjustment-option${iceLevel === level ? ' is-selected' : ''}`}
                   key={level}
@@ -182,14 +226,14 @@ export default function DrinkCustomizationModal({
                     disabled={blended && level !== 'Regular'}
                     onChange={() => setColdIceLevel(level)}
                   />
-                  <span>{level === 'Regular' ? t(language, 'regularIce') : level === 'Less' ? t(language, 'lessIce') : t(language, 'noIce')}</span>
+                  <span>{level === 'Extra' ? t(language, 'extraIce') : level === 'Regular' ? t(language, 'regularIce') : level === 'Less' ? t(language, 'lessIce') : t(language, 'noIce')}</span>
                 </label>
               ))}
             </div>
           </fieldset>}
           <fieldset className="drink-adjustment-control topping-control">
             <legend>{t(language, 'toppings')}</legend>
-            <p className="topping-message" style={{ marginBottom: 12 }}>{t(language, 'optionalToppings')}</p>
+            <p className="topping-message" style={{ marginBottom: 12 }}>{t(language, 'optionalToppings')} {t(language, 'toppingLimit', { max: MAX_TOPPINGS })}</p>
             {toppingsLoading ? (
               <p className="topping-message" role="status">{t(language, 'loadingToppings')}</p>
             ) : toppingsError ? (
@@ -201,6 +245,11 @@ export default function DrinkCustomizationModal({
                 {toppings.map((topping) => {
                   const outOfStock = Number(topping.quantity_on_hand) <= 0;
                   const priceUnavailable = !Number.isInteger(topping.price_cents);
+                  const isOn = selectedToppings.includes(topping.inventory_id);
+                  // Toppings the drink already comes with: cheese foam cannot be doubled; others are "Extra".
+                  const comesWith = included.has(topping.name);
+                  const blockedDouble = comesWith && CANNOT_DOUBLE.has(topping.name);
+                  const atLimit = !isOn && selectedToppings.length >= MAX_TOPPINGS;
                   return (
                     <label
                       className={`topping-option${selectedToppings.includes(topping.inventory_id) ? ' is-selected' : ''}${outOfStock ? ' is-out-of-stock' : ''}`}
@@ -209,12 +258,12 @@ export default function DrinkCustomizationModal({
                       <input
                         type="checkbox"
                         checked={selectedToppings.includes(topping.inventory_id)}
-                        disabled={outOfStock || priceUnavailable}
+                        disabled={outOfStock || priceUnavailable || blockedDouble || atLimit}
                         onChange={() => toggleTopping(topping.inventory_id)}
                       />
-                      <span>{topping.name}{!priceUnavailable && ` (+$${(topping.price_cents / 100).toFixed(2)})`}</span>
+                      <span>{comesWith && !blockedDouble ? t(language, 'extraTopping', { name: topping.name }) : topping.name}{!priceUnavailable && !blockedDouble && ` (+$${(topping.price_cents / 100).toFixed(2)})`}</span>
                       <span className="topping-stock">
-                        {priceUnavailable ? t(language, 'unavailable') : customerFacing
+                        {blockedDouble ? t(language, 'alreadyIncluded') : priceUnavailable ? t(language, 'unavailable') : customerFacing
                           ? (outOfStock ? t(language, 'soldOut') : t(language, 'available'))
                           : (outOfStock ? t(language, 'outOfStock') : `${topping.quantity_on_hand} ${t(language, 'available').toLowerCase()}`)}
                       </span>

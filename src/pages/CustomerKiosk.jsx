@@ -11,6 +11,13 @@ import { kioskLanguages, translate as t } from '../components/kiosk/kioskText';
 import { useLanguage } from '../components/kiosk/LanguageContext';
 import KioskWeather from '../components/kiosk/KioskWeather';
 import { isPlainDrink, orderLine, plainCartItem } from '../components/plainDrinks';
+import FoodOptionsModal from '../components/FoodOptionsModal';
+import { foodGroupsFor } from '../components/menuOptions';
+import { IdleWarning, playCue, useKioskAccessibility } from '../components/accessibility/kioskAccessibility';
+
+// After this long without a tap or key press, ask whether the customer is still there.
+const IDLE_MS = 90_000;
+const IDLE_WARNING_SECONDS = 30;
 import './pages.css';
 
 // The browser reports an unreachable server as a bare "Failed to fetch".
@@ -50,6 +57,7 @@ export default function CustomerKiosk() {
   const [error, setError] = useState('');
   const [toppingsError, setToppingsError] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
+  const [selectedFood, setSelectedFood] = useState(null);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
@@ -62,6 +70,9 @@ export default function CustomerKiosk() {
   // Discount code typed at checkout: { code, percent }. The server checks it again when the order is placed.
   const [promo, setPromo] = useState(null);
   const [signatureBusy, setSignatureBusy] = useState(false);
+  const { resetForNextCustomer } = useKioskAccessibility();
+  const [idleWarning, setIdleWarning] = useState(false);
+  const [idleSecondsLeft, setIdleSecondsLeft] = useState(IDLE_WARNING_SECONDS);
   const [signatureError, setSignatureError] = useState('');
 
   useLayoutEffect(() => {
@@ -173,7 +184,54 @@ export default function CustomerKiosk() {
     }
   }
 
+  // Clears everything so the kiosk is ready for the next customer.
+  function startOver() {
+    setIdleWarning(false);
+    setCart([]);
+    setSelectedItem(null);
+    setSelectedFood(null);
+    setCompletedOrder(null);
+    setCheckoutStep('menu');
+    setRewardsPhone('');
+    resetRewards();
+    setPromo(null);
+    setSubmitError('');
+    setSelectedLanguage('en');
+    setHasStarted(false);
+    resetForNextCustomer();
+  }
+
+  // Watch for inactivity once an order has started (taps, keys and scrolling count as activity).
+  const idleActive = hasStarted && !submittingOrder;
+  useEffect(() => {
+    if (!idleActive || idleWarning) return undefined;
+    let timer;
+    const restart = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        setIdleSecondsLeft(IDLE_WARNING_SECONDS);
+        setIdleWarning(true);
+      }, IDLE_MS);
+    };
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'];
+    events.forEach((name) => window.addEventListener(name, restart, true));
+    restart();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((name) => window.removeEventListener(name, restart, true));
+    };
+  }, [idleActive, idleWarning]);
+  useEffect(() => {
+    if (!idleWarning) return undefined;
+    const timer = setInterval(() => setIdleSecondsLeft((seconds) => seconds - 1), 1000);
+    return () => clearInterval(timer);
+  }, [idleWarning]);
+  useEffect(() => {
+    if (idleWarning && idleSecondsLeft <= 0) startOver();
+  }, [idleWarning, idleSecondsLeft]);
+
   function addToCart(item) {
+    playCue('add');
     setCompletedOrder(null);
     setSubmitError('');
     setCart((current) => [...current, { ...item, id: nextCartItemId.current++ }]);
@@ -181,6 +239,7 @@ export default function CustomerKiosk() {
   }
 
   function addAssistantItems(items) {
+    playCue('add');
     setCompletedOrder(null);
     setSubmitError('');
     setCart((current) => [...current, ...items.map((item) => ({ ...item, id: nextCartItemId.current++ }))]);
@@ -244,6 +303,7 @@ export default function CustomerKiosk() {
       setCart([]);
       resetRewards();
       setPromo(null);
+      playCue('success');
       setCompletedOrder({ ...data.order, items: cart, rewardsPhone, payment });
       setCheckoutStep('confirmation');
       try {
@@ -255,6 +315,7 @@ export default function CustomerKiosk() {
         );
       }
     } catch (submitFailure) {
+      playCue('error');
       setSubmitError(describeFailure(submitFailure, 'Unable to submit the order. Please try again.'));
     } finally {
       setSubmittingOrder(false);
@@ -453,9 +514,11 @@ export default function CustomerKiosk() {
             disabled={submittingOrder}
             onSelectItem={(item) => {
               setCompletedOrder(null);
-              // Plain drinks such as water have nothing to customize, so they go straight to the cart.
-              if (isPlainDrink(item)) addToCart(plainCartItem(item));
-              else setSelectedItem(item);
+              // Food with options (flavor, sauce, portion) opens its own pop-up; water goes straight to the cart.
+              if (isPlainDrink(item)) {
+                if (foodGroupsFor(item).length > 0) setSelectedFood(item);
+                else addToCart(plainCartItem(item));
+              } else setSelectedItem(item);
             }}
           />
           <CartPanel
@@ -484,6 +547,23 @@ export default function CustomerKiosk() {
         <div data-read-aloud-private>
           <AssistantChat language={selectedLanguage} disabled={submittingOrder} onAddItems={addAssistantItems} />
         </div>
+      )}
+
+      {idleWarning && (
+        <IdleWarning
+          secondsLeft={Math.max(0, idleSecondsLeft)}
+          onStay={() => setIdleWarning(false)}
+          onStartOver={startOver}
+        />
+      )}
+
+      {selectedFood && (
+        <FoodOptionsModal
+          item={selectedFood}
+          language={selectedLanguage}
+          onClose={() => setSelectedFood(null)}
+          onAddToCart={(cartItem) => { addToCart(cartItem); setSelectedFood(null); }}
+        />
       )}
 
       {selectedItem && (

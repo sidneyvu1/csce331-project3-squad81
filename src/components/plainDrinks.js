@@ -28,7 +28,11 @@ export function plainCartItem(item) {
 
 // What the server needs for one cart line. Plain drinks send no customizations at all.
 export function orderLine(item) {
-  const line = { menu_item_id: item.menu_item_id, quantity: item.quantity };
+  const line = {
+    menu_item_id: item.menu_item_id,
+    quantity: item.quantity,
+    ...(item.options && Object.keys(item.options).length > 0 && { options: item.options })
+  };
   if (item.plain) return line;
   return {
     ...line,

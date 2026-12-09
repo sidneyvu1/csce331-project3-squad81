@@ -3,6 +3,7 @@ import { useOrderSpeech } from '../accessibility/ReadAloud';
 import { cartAnnouncement } from '../accessibility/cartAnnouncement.mjs';
 import { translate as t } from '../kiosk/kioskText';
 import { EMPLOYEE_DISCOUNT_PERCENTS } from '../discounts';
+import { describeOptions } from '../menuOptions';
 
 function formatIceLevel(language, level) {
   if (level === 'Regular') return t(language, 'regularIce');
@@ -92,6 +93,7 @@ export default function CartPanel({
           item.ice_level === 'Hot' ? t(language, 'hot') : `${t(language, 'ice')}: ${formatIceLevel(language, item.ice_level)}`
         ])
       ];
+      for (const [label, value] of describeOptions(item.options)) details.push(`${label}: ${value}`);
       if (item.toppings.length) {
         details.push(`${t(language, 'toppings')}: ${formatToppings(item)}`);
       }
@@ -145,6 +147,9 @@ export default function CartPanel({
               <div><dt>{t(language, item.ice_level === 'Hot' ? 'temp' : 'ice')}</dt><dd className={item.ice_level === 'Hot' ? 'temp-hot' : undefined}>{formatIceLevel(language, item.ice_level)}</dd></div>
             </>
           )}
+          {describeOptions(item.options).map(([label, value]) => (
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
           {item.toppings.length > 0 && (
             <div><dt>{t(language, 'toppings')}</dt><dd>{formatToppings(item)}</dd></div>
           )}
